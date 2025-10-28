@@ -1,5 +1,6 @@
 // lib/staff/staff_dashboard.dart
 
+import 'dart:async'; // Import for Timer
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -19,24 +20,64 @@ class _StaffDashboardState extends State<StaffDashboard> {
   // --- API URL UPDATED WITH YOUR IP ---
   final String _apiUrl = "http://192.168.1.103:3000/api/rooms";
 
-  late Future<List<Room>> _roomsFuture;
+  // State variables to replace the FutureBuilder
+  List<Room> _rooms = [];
+  bool _isLoading = true;
+  String? _error;
+  Timer? _pollingTimer;
 
   @override
   void initState() {
     super.initState();
     // Fetch data when the widget is first created
-    _roomsFuture = _fetchRooms();
+    _fetchRooms();
+    // Start polling for real-time updates
+    _startPolling();
+  }
+
+  @override
+  void dispose() {
+    // Cancel the timer when the widget is removed
+    _pollingTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Starts a timer to fetch data every 15 seconds
+  void _startPolling() {
+    _pollingTimer?.cancel(); // Cancel any existing timer
+    _pollingTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
+      // Don't poll if a full-screen load is already in progress
+      if (!_isLoading) {
+        _fetchRooms(showLoadingSpinner: false);
+      }
+    });
   }
 
   /// Fetches the list of rooms from your API
-  Future<List<Room>> _fetchRooms() async {
+  Future<void> _fetchRooms({bool showLoadingSpinner = true}) async {
+    // Only show the full-screen spinner on initial load or pull-to-refresh
+    if (showLoadingSpinner) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
+
     try {
-      final response = await http.get(Uri.parse(_apiUrl));
+      final response = await http
+          .get(Uri.parse(_apiUrl))
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         // If the server returns a 200 OK response, parse the JSON.
         List<dynamic> jsonList = json.decode(response.body);
-        return jsonList.map((json) => Room.fromJson(json)).toList();
+        if (mounted) {
+          setState(() {
+            _rooms = jsonList.map((json) => Room.fromJson(json)).toList();
+            _isLoading = false;
+            _error = null;
+          });
+        }
       } else {
         // If the server did not return a 200 OK response,
         // throw an exception.
@@ -46,7 +87,16 @@ class _StaffDashboardState extends State<StaffDashboard> {
       }
     } catch (e) {
       // Handle errors (e.g., no internet, DNS error)
-      throw Exception('Failed to fetch rooms: $e');
+      if (mounted) {
+        setState(() {
+          // Only show the full error screen on a manual load
+          if (showLoadingSpinner) {
+            _isLoading = false;
+            _error = 'Failed to fetch rooms: $e';
+          }
+          // If it's a background poll, just fail silently
+        });
+      }
     }
   }
 
@@ -108,50 +158,60 @@ class _StaffDashboardState extends State<StaffDashboard> {
         elevation: 0,
       ),
       backgroundColor: const Color(0xFFF5F5F5), // Light grey background
-      // 2. Body with FutureBuilder to handle loading/error/data states
-      body: FutureBuilder<List<Room>>(
-        future: _roomsFuture,
-        builder: (context, snapshot) {
-          // Loading State
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          // Error State
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Text(
-                  'Error fetching data:\n${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.red),
-                ),
-              ),
-            );
-          }
-
-          // Data (Success) State
-          if (snapshot.hasData) {
-            final rooms = snapshot.data!;
-            if (rooms.isEmpty) {
-              return const Center(child: Text('No rooms found.'));
-            }
-
-            final counts = _calculateStatusCounts(rooms);
-            return _buildDashboardBody(rooms, counts);
-          }
-
-          // Default state (shouldn't be reached)
-          return const Center(child: Text('No data available.'));
-        },
+      // 2. Body with RefreshIndicator to handle loading/error/data states
+      body: RefreshIndicator(
+        onRefresh: _fetchRooms, // Pull-to-refresh
+        child: _buildBodyContent(),
       ),
     );
+  }
+
+  /// Builds the main body content based on the current state
+  Widget _buildBodyContent() {
+    // Loading State
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // Error State
+    if (_error != null) {
+      // Use a LayoutBuilder to ensure RefreshIndicator works even on error screen
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Text(
+                    'Error fetching data:\n$_error',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    // Data (Success) State
+    if (_rooms.isEmpty) {
+      return const Center(child: Text('No rooms found.'));
+    }
+
+    final counts = _calculateStatusCounts(_rooms);
+    return _buildDashboardBody(_rooms, counts);
   }
 
   /// Builds the main scrolling body once data is loaded
   Widget _buildDashboardBody(List<Room> rooms, Map<String, int> counts) {
     return SingleChildScrollView(
+      // Added physics to ensure pull-to-refresh works even if content is short
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
