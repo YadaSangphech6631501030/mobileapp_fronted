@@ -1,5 +1,15 @@
 // lib/models/room_model.dart
 
+import 'dart:convert';
+
+// -----------------------------------------------------------------
+// ADD THIS HELPER FUNCTION
+// This was the missing piece. It takes the raw JSON string
+// and turns it into a List<Room>.
+List<Room> roomFromJson(String str) =>
+    List<Room>.from(json.decode(str).map((x) => Room.fromJson(x)));
+// -----------------------------------------------------------------
+
 class Room {
   final int roomId;
   final String roomName;
