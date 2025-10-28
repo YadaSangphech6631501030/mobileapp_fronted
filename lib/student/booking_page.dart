@@ -5,18 +5,25 @@
 // Students cannot book past time slots, they can only book from the current time slot onwards.
 // After select time slot student have to click confirm button after confirm show alert message Booking successful and bring user to request_status page
 
+// lib/booking_page.dart
+
 import 'package:flutter/material.dart';
+import '../models/room_model.dart'; // <-- ADD THIS LINE
 
-class BookingPage extends StatefulWidget {
-  const BookingPage({super.key});
+class BookingPage extends StatelessWidget {
+  final Room room; // This line will now be valid
 
-  @override
-  State<BookingPage> createState() => _BookingPageState();
-}
+  const BookingPage({super.key, required this.room});
 
-class _BookingPageState extends State<BookingPage> {
   @override
   Widget build(BuildContext context) {
-    return const Placeholder();
+    // ... rest of your booking page code
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Book: ${room.roomName}'),
+        //...
+      ),
+      //...
+    );
   }
 }

@@ -17,7 +17,7 @@ class _LecturerHistoryState extends State<LecturerHistory> {
   /// - Reject   => มี note
   final List<Map<String, String>> _historyList = [
     {
-      'room': 'Room A201',
+      'room': 'Room 1',
       'date': '2025-10-02',
       'time': '10:00 - 12:00',
       'status': 'Approved',
@@ -25,7 +25,7 @@ class _LecturerHistoryState extends State<LecturerHistory> {
       'student': 'Azzan’ka',
     },
     {
-      'room': 'Room B105',
+      'room': 'Room 2',
       'date': '2025-10-02',
       'time': '13:00 - 15:00',
       'status': 'Approved',
@@ -33,15 +33,15 @@ class _LecturerHistoryState extends State<LecturerHistory> {
       'student': 'Florentino',
     },
     {
-      'room': 'Room C310',
+      'room': 'Room 3',
       'date': '2025-10-03',
       'time': '09:00 - 11:00',
       'status': 'Reject',
       'note': 'Time conflict with another class.',
-      'student': 'Tor kittiphat',
+      'student': 'Tor Kittiphat',
     },
     {
-      'room': 'Room A201',
+      'room': 'Room 4',
       'date': '2025-10-04',
       'time': '10:00 - 12:00',
       'status': 'Reject',
