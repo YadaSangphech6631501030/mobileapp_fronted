@@ -244,12 +244,8 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
       backgroundColor: const Color(0xFFB2DFDB),
       elevation: 0,
       title: const Text(
-        "Room Management",
-        style: TextStyle(
-          color: Color(0xFF4A6A6A),
-          fontSize: 24,
-          fontWeight: FontWeight.bold,
-        ),
+        'Room Management',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
       ),
     );
   }

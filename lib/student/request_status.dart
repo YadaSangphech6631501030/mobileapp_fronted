@@ -11,39 +11,40 @@ class RequestStatus extends StatelessWidget {
       'room': 'Room 101',
       'date': '28 Oct 2025',
       'time': '09:00 - 10:00',
-      'status': 'Pending'
+      'status': 'Pending',
     },
     {
       'room': 'Room 102',
       'date': '28 Oct 2025',
       'time': '10:00 - 11:00',
-      'status': 'Approved'
+      'status': 'Approved',
     },
     {
       'room': 'Room 103',
       'date': '29 Oct 2025',
       'time': '13:00 - 14:00',
-      'status': 'Pending'
+      'status': 'Pending',
     },
     {
       'room': 'Room 104',
       'date': '30 Oct 2025',
       'time': '15:00 - 16:00',
-      'status': 'Rejected'
+      'status': 'Rejected',
     },
   ];
 
   @override
   Widget build(BuildContext context) {
-    final pendingRequests =
-        requests.where((request) => request['status'] == 'Pending').toList();
+    final pendingRequests = requests
+        .where((request) => request['status'] == 'Pending')
+        .toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         title: const Text(
           'Request Status',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         backgroundColor: const Color(0xFF95C6C9),
       ),
@@ -70,7 +71,9 @@ class RequestStatus extends StatelessWidget {
                     title: Text(
                       request['room'] ?? '',
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
