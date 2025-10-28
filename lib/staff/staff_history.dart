@@ -263,5 +263,21 @@ class _StaffHistoryState extends State<StaffHistory> {
         ],
       ),
 
-      
+      bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: const Color(0xFF00695C), 
+        unselectedItemColor: Colors.white70,
+        backgroundColor: const Color(0xFFB2DFDB), 
+        currentIndex: 2, // History ถูกเลือก
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.door_back_door), label: 'Rooms'),
+          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
+        ],
+      ),
+    );
+  }
+}
       
