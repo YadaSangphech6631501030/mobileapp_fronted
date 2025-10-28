@@ -23,8 +23,8 @@ class _LecturerMainNavigationState extends State<LecturerMainNavigation> {
   //    (Ensure class names match your files)
   static const List<Widget> _pages = <Widget>[
     LecturerDashboard(), // Index 0
-    CheckRequestPage(), // Index 1
-    LecturerHistoryPage(), // Index 2
+    CheckRequest(), // Index 1
+    LecturerHistory(), // Index 2
     Account(), // Index 3
   ];
 

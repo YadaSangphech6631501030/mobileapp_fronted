@@ -19,7 +19,7 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
     StaffDashboard(), // Index 0
     StaffRoomManagement(), // Index 1
     StaffHistory(), // Index 2
-    AccountPage(), // Index 3
+    Account(), // Index 3
   ];
 
   void _onItemTapped(int index) {

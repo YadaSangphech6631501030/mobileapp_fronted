@@ -17,8 +17,8 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
 
   static const List<Widget> _pages = <Widget>[
     StudentBrowseRoomLists(), // Index 0
-    RequestStatusPage(), // Index 1
-    StudentHistoryPage(), // Index 2
+    RequestStatus(), // Index 1
+    StudentHistory(), // Index 2
     Account(), // Index 3
   ];
 
