@@ -1,7 +1,3 @@
-// In each history contain Room name, Date, Time slot, status, note(reason for reject) and Approver name
-// Add search bar that staff can seacrh history by lecturer name
-// Add filter by using IconButton filter by date
-
 import 'package:flutter/material.dart';
 
 class StaffHistory extends StatefulWidget {
@@ -12,7 +8,7 @@ class StaffHistory extends StatefulWidget {
 }
 
 class _StaffHistoryState extends State<StaffHistory> {
-  // ข้อมูลตัวอย่าง
+  
   final List<Map<String, String>> _allHistory = [
     {
       'room': 'Room 1',
@@ -55,9 +51,8 @@ class _StaffHistoryState extends State<StaffHistory> {
   List<Map<String, String>> _filteredHistory = [];
   final TextEditingController _searchController = TextEditingController();
 
-  // ตัวกรอง
-  DateTime? _selectedDate;
-  String? _selectedStatus; // 'All', 'Approved', 'Reject'
+  
+  String _selectedStatus = 'All'; 
 
   @override
   void initState() {
@@ -78,59 +73,16 @@ class _StaffHistoryState extends State<StaffHistory> {
 
     setState(() {
       _filteredHistory = _allHistory.where((item) {
-        // ค้นหาเลขห้อง
+        // search by room number
         final matchesRoom = query.isEmpty ||
             item['room']!.toLowerCase().contains(query);
 
-        // กรองสถานะ
-        final matchesStatus = _selectedStatus == null ||
-            _selectedStatus == 'All' ||
+        // flter status
+        final matchesStatus = _selectedStatus == 'All' ||
             item['status'] == _selectedStatus;
 
-        // กรองวันที่
-        final matchesDate = _selectedDate == null ||
-            item['date'] == _formatDate(_selectedDate!);
-
-        return matchesRoom && matchesStatus && matchesDate;
+        return matchesRoom && matchesStatus;
       }).toList();
-    });
-  }
-
-  String _formatDate(DateTime date) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
-  }
-
-  Future<void> _pickDate(BuildContext context) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.light().copyWith(
-            colorScheme: const ColorScheme.light(primary: Colors.teal),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
-        _selectedDate = picked;
-        _applyFilters();
-      });
-    }
-  }
-
-  void _clearDateFilter() {
-    setState(() {
-      _selectedDate = null;
-      _applyFilters();
     });
   }
 
@@ -155,6 +107,9 @@ class _StaffHistoryState extends State<StaffHistory> {
               ListTile(
                 leading: const Icon(Icons.all_inclusive),
                 title: const Text('All'),
+                trailing: _selectedStatus == 'All'
+                    ? const Icon(Icons.check, color: Colors.teal)
+                    : null,
                 onTap: () {
                   setState(() {
                     _selectedStatus = 'All';
@@ -166,6 +121,9 @@ class _StaffHistoryState extends State<StaffHistory> {
               ListTile(
                 leading: const Icon(Icons.check_circle, color: Colors.green),
                 title: const Text('Approved'),
+                trailing: _selectedStatus == 'Approved'
+                    ? const Icon(Icons.check, color: Colors.teal)
+                    : null,
                 onTap: () {
                   setState(() {
                     _selectedStatus = 'Approved';
@@ -177,6 +135,9 @@ class _StaffHistoryState extends State<StaffHistory> {
               ListTile(
                 leading: const Icon(Icons.cancel, color: Colors.red),
                 title: const Text('Reject'),
+                trailing: _selectedStatus == 'Reject'
+                    ? const Icon(Icons.check, color: Colors.teal)
+                    : null,
                 onTap: () {
                   setState(() {
                     _selectedStatus = 'Reject';
@@ -185,12 +146,19 @@ class _StaffHistoryState extends State<StaffHistory> {
                   Navigator.pop(context);
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
             ],
           ),
         );
       },
     );
+  }
+
+  void _clearStatusFilter() {
+    setState(() {
+      _selectedStatus = 'All';
+      _applyFilters();
+    });
   }
 
   @override
@@ -211,7 +179,7 @@ class _StaffHistoryState extends State<StaffHistory> {
       ),
       body: Column(
         children: [
-          // Search + Filter Row
+          // Search + Status Filter Row
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Row(
@@ -236,22 +204,7 @@ class _StaffHistoryState extends State<StaffHistory> {
                 ),
                 const SizedBox(width: 8),
 
-                // Filter by Date
-                IconButton(
-                  onPressed: () => _pickDate(context),
-                  icon: const Icon(Icons.calendar_today),
-                  tooltip: 'Filter by date',
-                  color: Colors.black54,
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    shape: const CircleBorder(),
-                    padding: const EdgeInsets.all(12),
-                  ),
-                ),
-
-                const SizedBox(width: 4),
-
-                // Filter by Status
+                // Filter by Status Button
                 IconButton(
                   onPressed: _showStatusFilter,
                   icon: const Icon(Icons.filter_list),
@@ -267,36 +220,22 @@ class _StaffHistoryState extends State<StaffHistory> {
             ),
           ),
 
-          // Show selected filters
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                if (_selectedDate != null)
-                  Chip(
-                    label: Text(_formatDate(_selectedDate!)),
-                    backgroundColor: Colors.teal.shade50,
-                    deleteIcon: const Icon(Icons.close, size: 18),
-                    onDeleted: _clearDateFilter,
-                  ),
-                if (_selectedStatus != null && _selectedStatus != 'All')
-                  Chip(
-                    label: Text(_selectedStatus!),
-                    backgroundColor: _selectedStatus == 'Approved'
-                        ? Colors.green.shade50
-                        : Colors.red.shade50,
-                    deleteIcon: const Icon(Icons.close, size: 18),
-                    onDeleted: () {
-                      setState(() {
-                        _selectedStatus = 'All';
-                        _applyFilters();
-                      });
-                    },
-                  ),
-              ],
+          
+          if (_selectedStatus != 'All')
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Chip(
+                  label: Text(_selectedStatus),
+                  backgroundColor: _selectedStatus == 'Approved'
+                      ? Colors.green.shade50
+                      : Colors.red.shade50,
+                  deleteIcon: const Icon(Icons.close, size: 18),
+                  onDeleted: _clearStatusFilter,
+                ),
+              ),
             ),
-          ),
 
           const SizedBox(height: 8),
 
@@ -363,7 +302,7 @@ class _StaffHistoryState extends State<StaffHistory> {
         ],
       ),
 
-      // ลบ BottomNavigationBar ออกตามคำขอ
+      
     );
   }
-}  
+}
