@@ -252,20 +252,20 @@ class _StaffHistoryState extends State<StaffHistory> {
                 const SizedBox(width: 4),
 
                 // Filter by Status
-          //       IconButton(
-          //         onPressed: _showStatusFilter,
-          //         icon: const Icon(Icons.filter_list),
-          //         tooltip: 'Filter by status',
-          //         color: Colors.black54,
-          //         style: IconButton.styleFrom(
-          //           backgroundColor: Colors.white,
-          //           shape: const CircleBorder(),
-          //           padding: const EdgeInsets.all(12),
-          //         ),
-          //       ),
-          //     ],
-          //   ),
-          // ),
+                IconButton(
+                  onPressed: _showStatusFilter,
+                  icon: const Icon(Icons.filter_list),
+                  tooltip: 'Filter by status',
+                  color: Colors.black54,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    shape: const CircleBorder(),
+                    padding: const EdgeInsets.all(12),
+                  ),
+                ),
+              ],
+            ),
+          ),
 
           // Show selected filters
           Padding(
