@@ -39,7 +39,7 @@ class StaffRoomManagement extends StatefulWidget {
 class _StaffRoomManagementState extends State<StaffRoomManagement> {
   late String _baseUrl; // will be set dynamically
 
-  int _selectedIndex = 1;
+  // _selectedIndex variable removed
   List<Room> _rooms = [];
   bool _isLoading = true;
   String? _error;
@@ -119,7 +119,8 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                   ? description
                   : null,
               'status': status,
-              'created_by': null,
+              'created_by':
+                  null, // You may want to pass the actual staff ID here
             }),
           )
           .timeout(const Duration(seconds: 10));
@@ -234,7 +235,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNav(),
+      // bottomNavigationBar property removed
     );
   }
 
@@ -278,7 +279,9 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                   vertical: 0,
                 ),
               ),
-              onChanged: (value) {},
+              onChanged: (value) {
+                // You can add search filter logic here
+              },
             ),
           ),
           const SizedBox(width: 8),
@@ -364,23 +367,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     );
   }
 
-  Widget _buildBottomNav() {
-    return BottomNavigationBar(
-      currentIndex: _selectedIndex,
-      onTap: (index) => setState(() => _selectedIndex = index),
-      type: BottomNavigationBarType.fixed,
-      selectedItemColor: const Color(0xFF587A7A),
-      unselectedItemColor: Colors.grey[600],
-      backgroundColor: const Color(0xFF8FBCBB),
-      selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-        BottomNavigationBarItem(icon: Icon(Icons.door_sliding), label: 'Rooms'),
-        BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
-        BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
-      ],
-    );
-  }
+  // _buildBottomNav() method removed
 
   void _showAddEditRoomDialog({Room? room}) {
     final bool isEditing = room != null;
