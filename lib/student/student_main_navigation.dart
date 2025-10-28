@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import 'student_browse_room_lists.dart';
 import 'request_status.dart';
 import 'student_history.dart';
@@ -16,10 +15,10 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
   int _selectedIndex = 0;
 
   static const List<Widget> _pages = <Widget>[
-    StudentBrowseRoomLists(), // Index 0
-    RequestStatus(), // Index 1
-    StudentHistory(), // Index 2
-    Account(), // Index 3
+    StudentBrowseRoomLists(), // from student_browse_room_lists.dart
+    RequestStatus(), // from request_status.dart
+    StudentHistory(), // from student_history.dart
+    Account(), // from account.dart
   ];
 
   void _onItemTapped(int index) {
@@ -53,39 +52,6 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
           BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
         ],
       ),
-    );
-  }
-}
-
-class StudentBrowseRoomLists extends StatelessWidget {
-  const StudentBrowseRoomLists({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Browse Rooms')),
-      body: const Center(child: Text('Student Browse Rooms Page')),
-    );
-  }
-}
-
-class RequestStatusPage extends StatelessWidget {
-  const RequestStatusPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Request Status')),
-      body: const Center(child: Text('Request Status Page')),
-    );
-  }
-}
-
-class StudentHistoryPage extends StatelessWidget {
-  const StudentHistoryPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Student History')),
-      body: const Center(child: Text('Student History Page')),
     );
   }
 }
