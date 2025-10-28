@@ -153,7 +153,14 @@ class _StaffDashboardState extends State<StaffDashboard> {
     return Scaffold(
       // 1. AppBar
       appBar: AppBar(
-        title: const Text('Dashboard'),
+        title: const Text(
+          "Dashboard",
+          style: TextStyle(
+            color: Color(0xFF4A6A6A),
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: const Color(0xFFB2DFDB), // Teal color from image
         elevation: 0,
       ),
