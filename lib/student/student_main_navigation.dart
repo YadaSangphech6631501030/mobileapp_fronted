@@ -36,7 +36,7 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
         selectedItemColor: const Color(0xFF587A7A),
-        unselectedItemColor: Colors.grey[600],
+        unselectedItemColor: Colors.white,
         backgroundColor: const Color(0xFF8FBCBB),
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
         items: const [
