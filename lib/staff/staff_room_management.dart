@@ -241,7 +241,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: const Color(0xFF8FBCBB),
+      backgroundColor: const Color(0xFFB2DFDB),
       elevation: 0,
       title: const Text(
         "Room Management",

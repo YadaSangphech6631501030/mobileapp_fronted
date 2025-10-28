@@ -37,7 +37,7 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
         type: BottomNavigationBarType.fixed,
         selectedItemColor: const Color(0xFF587A7A),
         unselectedItemColor: Colors.grey[600],
-        backgroundColor: const Color(0xFF8FBCBB),
+        backgroundColor: const Color(0xFFB2DFDB),
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
