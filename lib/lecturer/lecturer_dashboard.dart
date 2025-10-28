@@ -9,14 +9,14 @@ import 'package:http/http.dart' as http;
 // The '../' goes up one directory from 'staff' to 'lib'
 import '../models/room_model.dart';
 
-class StaffDashboard extends StatefulWidget {
-  const StaffDashboard({super.key});
+class LecturerDashboard extends StatefulWidget {
+  const LecturerDashboard({super.key});
 
   @override
-  State<StaffDashboard> createState() => _StaffDashboardState();
+  State<LecturerDashboard> createState() => _LecturerDashboardState();
 }
 
-class _StaffDashboardState extends State<StaffDashboard> {
+class _LecturerDashboardState extends State<LecturerDashboard> {
   // --- API URL UPDATED WITH YOUR IP ---
   final String _apiUrl = "http://192.168.1.103:3000/api/rooms";
 
