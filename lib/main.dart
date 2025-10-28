@@ -1,6 +1,7 @@
-// import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:mobileapp_project/staff/staff_main_navigation.dart';
 
 
-// void main() {
-//   runApp(MaterialApp(debugShowCheckedModeBanner: false, home:);
-// }
+void main() {
+  runApp(MaterialApp(debugShowCheckedModeBanner: false, home:StaffMainNavigation()) );
+}
