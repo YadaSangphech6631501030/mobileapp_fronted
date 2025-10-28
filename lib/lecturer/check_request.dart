@@ -17,5 +17,5 @@ class _CheckRequestState extends State<CheckRequest> {
   @override
   Widget build(BuildContext context) {
     return const Placeholder();
-  }
+  }  
 }
