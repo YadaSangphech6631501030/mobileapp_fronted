@@ -4,7 +4,12 @@
 // If lecturer Approve update request status
 // Request detail must contain Room name, time slot, status and student name
 
+// lib/staff/check_request.dart
+
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import '../models/request_model.dart'; 
 
 class CheckRequest extends StatefulWidget {
   const CheckRequest({super.key});
@@ -14,38 +19,72 @@ class CheckRequest extends StatefulWidget {
 }
 
 class _CheckRequestState extends State<CheckRequest> {
-  final List<Map<String, String>> requests = [
-    {
-      'room': 'Room 101',
-      'date': '20 Oct 2025, 10:00',
-      'status': 'Pending',
-      'student': 'AzenKa',
-    },
-    {
-      'room': 'Room 102',
-      'date': '20 Oct 2025, 12:00',
-      'status': 'Pending',
-      'student': 'Florentino',
-    },
-    {
-      'room': 'Room 103',
-      'date': '20 Oct 2025, 15:00',
-      'status': 'Pending',
-      'student': 'John Smith',
-    },
-  ];
+  // เปลี่ยน IP ตามเครื่องคุณ
+  final String _baseUrl = "http://192.168.1.103:3000/api";
 
-  void _approveRequest(int index) {
-    setState(() {
-      requests[index]['status'] = 'Approved';
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Request approved successfully!')),
-    );
+  List<BookingRequest> _requests = [];
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchRequests();
   }
 
-  void _rejectRequest(int index) {
+  Future<void> _fetchRequests() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final response = await http
+          .get(Uri.parse('$_baseUrl/requests'))
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final List<dynamic> jsonList = json.decode(response.body);
+        setState(() {
+          _requests = jsonList
+              .map((json) => BookingRequest.fromJson(json))
+              .toList();
+          _isLoading = false;
+        });
+      } else {
+        throw Exception('Failed: ${response.statusCode}');
+      }
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+        _error = 'Error: $e';
+      });
+    }
+  }
+
+  Future<void> _approveRequest(String id) async {
+    try {
+      final response = await http.put(
+        Uri.parse('$_baseUrl/requests/$id/approve'),
+        headers: {'Content-Type': 'application/json'},
+      );
+
+      if (response.statusCode == 200) {
+        _fetchRequests();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Approved!')),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e')),
+      );
+    }
+  }
+
+  Future<void> _rejectRequest(String id) async {
     final TextEditingController reasonController = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -53,12 +92,12 @@ class _CheckRequestState extends State<CheckRequest> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Please provide a reason for rejection:'),
+            const Text('กรุณาระบุเหตุผล:'),
             const SizedBox(height: 10),
             TextField(
               controller: reasonController,
               decoration: const InputDecoration(
-                hintText: 'Enter reason',
+                hintText: 'พิมพ์เหตุผล...',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -67,19 +106,39 @@ class _CheckRequestState extends State<CheckRequest> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('ยกเลิก'),
           ),
           TextButton(
-            onPressed: () {
-              setState(() {
-                requests[index]['status'] = 'Rejected';
-              });
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Request rejected!')),
-              );
+            onPressed: () async {
+              final reason = reasonController.text.trim();
+              if (reason.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('กรุณาใส่เหตุผล')),
+                );
+                return;
+              }
+
+              try {
+                final response = await http.put(
+                  Uri.parse('$_baseUrl/requests/$id/reject'),
+                  headers: {'Content-Type': 'application/json'},
+                  body: json.encode({'reason': reason}),
+                );
+
+                if (response.statusCode == 200) {
+                  Navigator.pop(context);
+                  _fetchRequests();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Rejected!')),
+                  );
+                }
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Error: $e')),
+                );
+              }
             },
-            child: const Text('Submit'),
+            child: const Text('ส่ง'),
           ),
         ],
       ),
@@ -90,56 +149,94 @@ class _CheckRequestState extends State<CheckRequest> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Booking request lists'),
+        title: const Text('Booking Request Lists'),
         backgroundColor: Colors.teal[200],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: ListView.builder(
-          itemCount: requests.length,
-          itemBuilder: (context, index) {
-            final req = requests[index];
-            return Card(
-              margin: const EdgeInsets.symmetric(vertical: 8.0),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(req['room']!,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text('Date: ${req['date']}'),
-                    Text('Status: ${req['status']}'),
-                    Text('By: ${req['student']}'),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green),
-                          onPressed: () => _approveRequest(index),
-                          child: const Text('Approve'),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red),
-                          onPressed: () => _rejectRequest(index),
-                          child: const Text('Reject'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+      body: _buildBody(),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _fetchRequests,
+        backgroundColor: Colors.teal[300],
+        child: const Icon(Icons.refresh),
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(_error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _fetchRequests,
+              child: const Text('ลองใหม่'),
+            ),
+          ],
         ),
+      );
+    }
+
+    if (_requests.isEmpty) {
+      return const Center(child: Text('ไม่มีคำขอรอการอนุมัติ'));
+    }
+
+    return RefreshIndicator(
+      onRefresh: _fetchRequests,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _requests.length,
+        itemBuilder: (context, index) {
+          final req = _requests[index];
+          final isPending = req.status == 'Pending';
+
+          return Card(
+            margin: const EdgeInsets.symmetric(vertical: 8),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    req.roomName,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('เวลา: ${req.dateTime}'),
+                  Text('สถานะ: ${req.status}'),
+                  Text('โดย: ${req.studentName}'),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isPending ? Colors.green : Colors.grey,
+                        ),
+                        onPressed: isPending ? () => _approveRequest(req.id) : null,
+                        child: const Text('อนุมัติ'),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isPending ? Colors.red : Colors.grey,
+                        ),
+                        onPressed: isPending ? () => _rejectRequest(req.id) : null,
+                        child: const Text('ปฏิเสธ'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 }
-
