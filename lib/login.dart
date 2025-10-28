@@ -38,7 +38,25 @@ class _LoginState extends State<Login> {
       orElse: () => {},
     );
 
-   
+    if (user.isNotEmpty) {
+      setState(() {
+        errorMessage = null;
+      });
+
+      // ไปหน้าตาม role
+      if (user['role'] == 'student') {
+        Navigator.pushReplacementNamed(context, '/student_browse_room_lists');
+      } else if (user['role'] == 'lecturer') {
+        Navigator.pushReplacementNamed(context, '/lecturer_dashboard');
+      } else if (user['role'] == 'staff') {
+        Navigator.pushReplacementNamed(context, '/staff_dashboard');
+      }
+    } else {
+      setState(() {
+        errorMessage = "Incorrect username or password.";
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
