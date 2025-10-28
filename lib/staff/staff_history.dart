@@ -12,7 +12,7 @@ class StaffHistory extends StatefulWidget {
 }
 
 class _StaffHistoryState extends State<StaffHistory> {
-  
+  // ข้อมูลตัวอย่าง
   final List<Map<String, String>> _allHistory = [
     {
       'room': 'Room 1',
@@ -54,7 +54,10 @@ class _StaffHistoryState extends State<StaffHistory> {
 
   List<Map<String, String>> _filteredHistory = [];
   final TextEditingController _searchController = TextEditingController();
+
+  // ตัวกรอง
   DateTime? _selectedDate;
+  String? _selectedStatus; // 'All', 'Approved', 'Reject'
 
   @override
   void initState() {
@@ -71,13 +74,24 @@ class _StaffHistoryState extends State<StaffHistory> {
   }
 
   void _applyFilters() {
-    final query = _searchController.text.toLowerCase();
+    final query = _searchController.text.toLowerCase().trim();
+
     setState(() {
       _filteredHistory = _allHistory.where((item) {
-        final matchesSearch = item['lecturer']!.toLowerCase().contains(query);
+        // ค้นหาเลขห้อง
+        final matchesRoom = query.isEmpty ||
+            item['room']!.toLowerCase().contains(query);
+
+        // กรองสถานะ
+        final matchesStatus = _selectedStatus == null ||
+            _selectedStatus == 'All' ||
+            item['status'] == _selectedStatus;
+
+        // กรองวันที่
         final matchesDate = _selectedDate == null ||
             item['date'] == _formatDate(_selectedDate!);
-        return matchesSearch && matchesDate;
+
+        return matchesRoom && matchesStatus && matchesDate;
       }).toList();
     });
   }
@@ -120,6 +134,65 @@ class _StaffHistoryState extends State<StaffHistory> {
     });
   }
 
+  void _showStatusFilter() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Filter by Status',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.all_inclusive),
+                title: const Text('All'),
+                onTap: () {
+                  setState(() {
+                    _selectedStatus = 'All';
+                    _applyFilters();
+                  });
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.check_circle, color: Colors.green),
+                title: const Text('Approved'),
+                onTap: () {
+                  setState(() {
+                    _selectedStatus = 'Approved';
+                    _applyFilters();
+                  });
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.cancel, color: Colors.red),
+                title: const Text('Reject'),
+                onTap: () {
+                  setState(() {
+                    _selectedStatus = 'Reject';
+                    _applyFilters();
+                  });
+                  Navigator.pop(context);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -143,11 +216,12 @@ class _StaffHistoryState extends State<StaffHistory> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Row(
               children: [
+                // Search by Room Number
                 Expanded(
                   child: TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
-                      hintText: 'Search by lecturer name',
+                      hintText: 'Search by room number',
                       prefixIcon: const Icon(Icons.search, color: Colors.grey),
                       filled: true,
                       fillColor: Colors.white,
@@ -161,10 +235,11 @@ class _StaffHistoryState extends State<StaffHistory> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // Filter IconButton
+
+                // Filter by Date
                 IconButton(
                   onPressed: () => _pickDate(context),
-                  icon: const Icon(Icons.filter_list),
+                  icon: const Icon(Icons.calendar_today),
                   tooltip: 'Filter by date',
                   color: Colors.black54,
                   style: IconButton.styleFrom(
@@ -173,24 +248,55 @@ class _StaffHistoryState extends State<StaffHistory> {
                     padding: const EdgeInsets.all(12),
                   ),
                 ),
+
+                const SizedBox(width: 4),
+
+                // Filter by Status
+          //       IconButton(
+          //         onPressed: _showStatusFilter,
+          //         icon: const Icon(Icons.filter_list),
+          //         tooltip: 'Filter by status',
+          //         color: Colors.black54,
+          //         style: IconButton.styleFrom(
+          //           backgroundColor: Colors.white,
+          //           shape: const CircleBorder(),
+          //           padding: const EdgeInsets.all(12),
+          //         ),
+          //       ),
+          //     ],
+          //   ),
+          // ),
+
+          // Show selected filters
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                if (_selectedDate != null)
+                  Chip(
+                    label: Text(_formatDate(_selectedDate!)),
+                    backgroundColor: Colors.teal.shade50,
+                    deleteIcon: const Icon(Icons.close, size: 18),
+                    onDeleted: _clearDateFilter,
+                  ),
+                if (_selectedStatus != null && _selectedStatus != 'All')
+                  Chip(
+                    label: Text(_selectedStatus!),
+                    backgroundColor: _selectedStatus == 'Approved'
+                        ? Colors.green.shade50
+                        : Colors.red.shade50,
+                    deleteIcon: const Icon(Icons.close, size: 18),
+                    onDeleted: () {
+                      setState(() {
+                        _selectedStatus = 'All';
+                        _applyFilters();
+                      });
+                    },
+                  ),
               ],
             ),
           ),
-
-          // Show selected date chip
-          if (_selectedDate != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Chip(
-                  label: Text(_formatDate(_selectedDate!)),
-                  backgroundColor: Colors.teal.shade50,
-                  deleteIcon: const Icon(Icons.close, size: 18),
-                  onDeleted: _clearDateFilter,
-                ),
-              ),
-            ),
 
           const SizedBox(height: 8),
 
@@ -228,7 +334,6 @@ class _StaffHistoryState extends State<StaffHistory> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Room Name
                             Text(
                               item['room']!,
                               style: const TextStyle(
@@ -237,11 +342,8 @@ class _StaffHistoryState extends State<StaffHistory> {
                               ),
                             ),
                             const SizedBox(height: 6),
-                            // Date
                             Text('Date: ${item['date']}'),
-                            // Time
                             Text('Time: ${item['time']}'),
-                            // Status with color
                             Text(
                               'Status: ${item['status']}',
                               style: TextStyle(
@@ -249,10 +351,8 @@ class _StaffHistoryState extends State<StaffHistory> {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                            
                             if (item['note']!.isNotEmpty)
                               Text('Note: ${item['note']}'),
-                            // Approver
                             Text('Approver: ${item['approver']}'),
                           ],
                         ),
@@ -263,21 +363,7 @@ class _StaffHistoryState extends State<StaffHistory> {
         ],
       ),
 
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFF00695C), 
-        unselectedItemColor: Colors.white70,
-        backgroundColor: const Color(0xFFB2DFDB), 
-        currentIndex: 2, // History ถูกเลือก
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.door_back_door), label: 'Rooms'),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
-        ],
-      ),
+      // ลบ BottomNavigationBar ออกตามคำขอ
     );
   }
-}
-      
+}  
