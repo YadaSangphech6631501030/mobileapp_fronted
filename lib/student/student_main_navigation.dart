@@ -16,7 +16,7 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
 
   static const List<Widget> _pages = <Widget>[
     StudentBrowseRoomLists(), // from student_browse_room_lists.dart
-    RequestStatus(), // from request_status.dart
+    RequestStatus(userId: 1, role: 'student'), // from request_status.dart
     StudentHistory(), // from student_history.dart
     Account(), // from account.dart
   ];
@@ -36,7 +36,7 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
         selectedItemColor: const Color(0xFF587A7A),
-        unselectedItemColor: Colors.grey[600],
+        unselectedItemColor: Colors.white,
         backgroundColor: const Color(0xFF8FBCBB),
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
         items: const [
