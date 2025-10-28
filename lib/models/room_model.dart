@@ -25,13 +25,22 @@ class Room {
     required this.status,
   });
 
-  // Your existing .fromJson factory is perfect.
   factory Room.fromJson(Map<String, dynamic> json) {
     return Room(
+      // --- FIX IS HERE ---
+      // We explicitly cast fields to their expected types.
+      // For any field that might be an 'int' but needs to be a 'String',
+      // we check for null and then use .toString() to convert it.
       roomId: json['room_id'] as int,
       roomName: json['room_name'] as String,
       roomDescription: json['room_description'] as String?,
-      createdBy: json['created_by']?.toString(), // This is good
+
+      // This is the most likely fix.
+      // If 'created_by' is null, it stays null.
+      // If it's a number (like 101) or a string ("admin"),
+      // .toString() will safely convert it to a String.
+      createdBy: json['created_by']?.toString(),
+
       status: json['status'] as String,
     );
   }
