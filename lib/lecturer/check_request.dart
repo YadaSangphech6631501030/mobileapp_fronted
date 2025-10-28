@@ -92,12 +92,12 @@ class _CheckRequestState extends State<CheckRequest> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('กรุณาระบุเหตุผล:'),
+            const Text('please provide a reason.:'),
             const SizedBox(height: 10),
             TextField(
               controller: reasonController,
               decoration: const InputDecoration(
-                hintText: 'พิมพ์เหตุผล...',
+                hintText: 'type reason here',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -106,14 +106,14 @@ class _CheckRequestState extends State<CheckRequest> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('ยกเลิก'),
+            child: const Text('cancel'),
           ),
           TextButton(
             onPressed: () async {
               final reason = reasonController.text.trim();
               if (reason.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('กรุณาใส่เหตุผล')),
+                  const SnackBar(content: Text('please provide a reason.')),
                 );
                 return;
               }
@@ -138,7 +138,7 @@ class _CheckRequestState extends State<CheckRequest> {
                 );
               }
             },
-            child: const Text('ส่ง'),
+            child: const Text('submit'),
           ),
         ],
       ),
@@ -175,7 +175,7 @@ class _CheckRequestState extends State<CheckRequest> {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _fetchRequests,
-              child: const Text('ลองใหม่'),
+              child: const Text('try again'),
             ),
           ],
         ),
@@ -183,7 +183,7 @@ class _CheckRequestState extends State<CheckRequest> {
     }
 
     if (_requests.isEmpty) {
-      return const Center(child: Text('ไม่มีคำขอรอการอนุมัติ'));
+      return const Center(child: Text('request list is empty'));
     }
 
     return RefreshIndicator(
@@ -207,9 +207,9 @@ class _CheckRequestState extends State<CheckRequest> {
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  Text('เวลา: ${req.dateTime}'),
-                  Text('สถานะ: ${req.status}'),
-                  Text('โดย: ${req.studentName}'),
+                  Text('Time: ${req.dateTime}'),
+                  Text('Status: ${req.status}'),
+                  Text('By: ${req.studentName}'),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -219,7 +219,7 @@ class _CheckRequestState extends State<CheckRequest> {
                           backgroundColor: isPending ? Colors.green : Colors.grey,
                         ),
                         onPressed: isPending ? () => _approveRequest(req.id) : null,
-                        child: const Text('อนุมัติ'),
+                        child: const Text('Approve'),
                       ),
                       const SizedBox(width: 8),
                       ElevatedButton(
@@ -227,7 +227,7 @@ class _CheckRequestState extends State<CheckRequest> {
                           backgroundColor: isPending ? Colors.red : Colors.grey,
                         ),
                         onPressed: isPending ? () => _rejectRequest(req.id) : null,
-                        child: const Text('ปฏิเสธ'),
+                        child: const Text('Reject'),
                       ),
                     ],
                   ),
