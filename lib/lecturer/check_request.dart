@@ -1,10 +1,3 @@
-// Use ListView for generate List of student request
-// Each ListView contain request detail and Aprrove and Reject button
-// If lecturer Reject request system will alert dialog that lecturer have to input reason why they reject request
-// If lecturer Approve update request status
-// Request detail must contain Room name, time slot, status and student name
-
-// lib/staff/check_request.dart
 // lib/staff/check_request.dart
 import 'package:flutter/material.dart';
 
@@ -108,8 +101,12 @@ class _CheckRequestState extends State<CheckRequest> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
-        title: const Text('Booking request lists'),
+        title: const Text(
+        'Booking request lists',
+        style: TextStyle(color: Colors.white), 
+      ),
         backgroundColor: const Color(0xFF95C6C9),
+        foregroundColor: Colors.white, // เพิ่ม foregroundColor เพื่อให้ปุ่มย้อนกลับ (ถ้ามี) เป็นสีขาว
       ),
       body: ListView.builder(
         padding: const EdgeInsets.all(16),
@@ -132,7 +129,7 @@ class _CheckRequestState extends State<CheckRequest> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // คอลัมน์ที่ 1: รายละเอียด (ใช้ Expanded เพื่อให้ขยายเต็มพื้นที่ที่เหลือ)
+                  // คอลัมน์ที่ 1: รายละเอียด
                   Expanded(
                     flex: 3, // กำหนดสัดส่วน 3 ส่วน
                     child: Column(
@@ -197,19 +194,21 @@ class _CheckRequestState extends State<CheckRequest> {
                     ),
                   ),
 
-                  // คอลัมน์ที่ 2: ปุ่ม (ใช้ Expanded เพื่อให้ขยายเต็มพื้นที่ที่เหลือ)
+                  // คอลัมน์ที่ 2: ปุ่ม
                   Expanded(
-                    flex: 1, // กำหนดสัดส่วน 1 ส่วน (ทำให้ส่วนรายละเอียดกว้างกว่า)
+                    flex: 1, 
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisAlignment: MainAxisAlignment.center, // จัดให้อยู่ตรงกลางตามแนวตั้ง
+                      mainAxisAlignment: MainAxisAlignment.center, 
                       children: [
+                        // ปุ่ม Approve
                         ElevatedButton(
                           onPressed: isPending ? () => approveRequest(index) : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green,
-                            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8), // ลด padding
-                            minimumSize: Size(0, 35), // กำหนดความสูงขั้นต่ำ
+                            foregroundColor: Colors.white, // ⬅️ เพิ่มตรงนี้: สีตัวอักษรเป็นสีขาว
+                            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8), 
+                            minimumSize: Size(0, 35), 
                           ),
                           child: const Text(
                             'Approve',
@@ -217,12 +216,14 @@ class _CheckRequestState extends State<CheckRequest> {
                           ),
                         ),
                         const SizedBox(height: 8),
+                        // ปุ่ม Reject
                         ElevatedButton(
                           onPressed: isPending ? () => rejectRequest(index) : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red,
-                            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8), // ลด padding
-                            minimumSize: Size(0, 35), // กำหนดความสูงขั้นต่ำ
+                            foregroundColor: Colors.white, // ⬅️ เพิ่มตรงนี้: สีตัวอักษรเป็นสีขาว
+                            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8), 
+                            minimumSize: Size(0, 35), 
                           ),
                           child: const Text(
                             'Reject',
@@ -241,4 +242,3 @@ class _CheckRequestState extends State<CheckRequest> {
     );
   }
 }
-
