@@ -47,7 +47,6 @@ class _CheckRequestState extends State<CheckRequest> {
 
   void _rejectRequest(int index) {
     TextEditingController reasonController = TextEditingController();
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -114,6 +113,18 @@ class _CheckRequestState extends State<CheckRequest> {
         return Colors.redAccent; // Style: Red for error/rejection
       default: // Pending
         return Colors.orange.shade700; // A distinct "pending" color
+    }
+  }
+
+  // กำหนดไอคอนตามสถานะ
+  IconData getStatusIcon(String status) {
+    switch (status) {
+      case 'Approved':
+        return Icons.check_circle;
+      case 'Rejected':
+        return Icons.cancel;
+      default:
+        return Icons.hourglass_bottom;
     }
   }
 
