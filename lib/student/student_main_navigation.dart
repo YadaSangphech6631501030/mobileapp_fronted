@@ -1,3 +1,5 @@
+// lib/student/student_main_navigation.dart
+
 import 'package:flutter/material.dart';
 import 'student_browse_room_lists.dart';
 import 'request_status.dart';
@@ -17,12 +19,20 @@ class StudentMainNavigation extends StatefulWidget {
 class _StudentMainNavigationState extends State<StudentMainNavigation> {
   int _selectedIndex = 0;
 
-  List<Widget> get _pages => <Widget>[
-    const StudentBrowseRoomLists(), // from student_browse_room_lists.dart
-    RequestStatus(userId: widget.userId ?? 1, role: 'student'),
-    const StudentHistory(), // from student_history.dart
-    Account(username: widget.username ?? 'Student'), // from account.dart
-  ];
+  // --- FIX: This list is now built in initState ---
+  late final List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    // --- FIX: Pass the userId to the pages that need it ---
+    _pages = <Widget>[
+      StudentBrowseRoomLists(userId: widget.userId ?? 1), // Pass userId
+      RequestStatus(userId: widget.userId ?? 1, role: 'student'),
+      const StudentHistory(),
+      Account(username: widget.username ?? 'Student'),
+    ];
+  }
 
   void _onItemTapped(int index) {
     setState(() {
@@ -33,6 +43,7 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // --- FIX: Use _pages from state ---
       body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,

@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:convert'; // For jsonEncode
+import 'dart:io'; // For SocketException
+import 'package:http/http.dart' as http; // For API calls
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/room_model.dart';
+import 'request_status.dart'; // Import the destination page
 
 class BookingPage extends StatefulWidget {
   final Room room;
-  const BookingPage({super.key, required this.room});
+  final int userId;
+
+  const BookingPage({super.key, required this.room, required this.userId});
 
   @override
   State<BookingPage> createState() => _BookingPageState();
@@ -17,22 +23,45 @@ class _BookingPageState extends State<BookingPage> {
   late String currentDate;
   late String currentTime;
   late Timer timer;
+  late final String _baseUrl; // For API
+  bool _isBooking = false; // Loading state for booking
 
-  final Map<String, String> timeSlotStatus = {
-    '08:00 - 10:00': 'disable',
-    '10:00 - 12:00': 'reserved',
-    '13:00 - 15:00': 'pending',
-    '15:00 - 17:00': 'free',
+  // --- THIS SHOULD BE FETCHED FROM THE API ---
+  // This is a temporary placeholder. You should fetch real-time
+  // slot data for the selected room and date.
+  final Map<String, int> timeSlots = {
+    // 'time_period': slot_id (from database)
+    '08:00 - 10:00': 1,
+    '10:00 - 12:00': 2,
+    '13:00 - 15:00': 3,
+    '15:00 - 17:00': 4,
+  };
+
+  // --- THIS STATUS SHOULD ALSO COME FROM THE API ---
+  final Map<int, String> timeSlotStatus = {
+    // slot_id: status
+    1: 'disable',
+    2: 'reserved',
+    3: 'pending',
+    4: 'free',
   };
 
   @override
   void initState() {
     super.initState();
+    _setBaseUrl();
     _updateDateTime();
+    // TODO: Fetch real-time slot status here
     timer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _updateDateTime(),
     );
+  }
+
+  void _setBaseUrl() {
+    // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
+    const String hostIp = '192.168.1.103'; // <-- Your IP
+    _baseUrl = 'http://$hostIp:3000/api';
   }
 
   void _updateDateTime() {
@@ -64,28 +93,175 @@ class _BookingPageState extends State<BookingPage> {
     }
   }
 
+  // Make 'reason' nullable
+  Future<void> _createBooking(int slotId, String? reason) async {
+    setState(() => _isBooking = true);
+
+    final String apiUrl = '$_baseUrl/bookings';
+    final body = json.encode({
+      'user_id': widget.userId,
+      'room_id': widget.room.roomId,
+      'slot_id': slotId,
+      'booking_date': currentDate,
+      'reason': reason, // This will be null, and your API handles it
+    });
+
+    try {
+      final response = await http.post(
+        Uri.parse(apiUrl),
+        headers: {'Content-Type': 'application/json'},
+        body: body,
+      );
+
+      setState(() => _isBooking = false);
+      if (!mounted) return;
+
+      // Close the dialog
+      Navigator.pop(context);
+
+      if (response.statusCode == 201) {
+        // --- NAVIGATION ---
+        // This is "page replacement". It replaces BookingPage with RequestStatus.
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => RequestStatus(
+              userId: widget.userId,
+              role: 'student', // Assuming role is student
+            ),
+          ),
+        );
+        // Show a success message on the *new* page
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Booking request sent successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        // Show error on the *current* page
+        final data = json.decode(response.body);
+        _showErrorDialog(data['error'] ?? 'Failed to send request.');
+      }
+    } on SocketException {
+      setState(() => _isBooking = false);
+      Navigator.pop(context); // Close dialog
+      _showErrorDialog('Network error. Check your connection and IP.');
+    } catch (e) {
+      setState(() => _isBooking = false);
+      Navigator.pop(context); // Close dialog
+      _showErrorDialog('An unexpected error occurred: $e');
+    }
+  }
+
+  void _showErrorDialog(String message) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: const Text('Booking Failed'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showConfirmDialog() {
+    final selectedTimePeriod = timeSlots.keys.elementAt(selectedSlotIndex);
+    final selectedSlotId = timeSlots[selectedTimePeriod]!;
+    // --- REASON FIELD REMOVED ---
+    // final reasonController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        title: const Text(
+          'Confirm Booking',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
+        ),
+        content: Text(
+          'DETAILS\n'
+          'Room: ${widget.room.roomName}\n'
+          'Date: $currentDate\n'
+          'Slot: $selectedTimePeriod',
+          style: const TextStyle(fontSize: 16, color: Colors.black87),
+        ),
+        actions: [
+          // Cancel Button
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+            ),
+          ),
+          // Confirm Button
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              // Style: Match your primary button
+              backgroundColor: const Color(0xFF587A7A),
+            ),
+            onPressed: _isBooking
+                ? null
+                : () {
+                    // --- REASON FIELD REMOVED ---
+                    // Pass null for the reason
+                    _createBooking(selectedSlotId, null);
+                  },
+            child: _isBooking
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Text(
+                    'Confirm',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final slotKeys = timeSlotStatus.keys.toList();
+    final slotKeys = timeSlots.keys.toList();
 
     return Scaffold(
-      backgroundColor: Colors.teal.shade50,
+      // Style: Match template
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         title: Text(
           'Book: ${widget.room.roomName}',
           style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
-          ), // <-- CHANGED
+          ),
         ),
-        backgroundColor: Color(0xFF95C6C9),
+        // Style: Match template
+        backgroundColor: const Color(0xFF95C6C9),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -94,11 +270,12 @@ class _BookingPageState extends State<BookingPage> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
+                // Style: Use subtle shadow like template
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.grey.shade300,
-                    blurRadius: 6,
-                    offset: const Offset(0, 3),
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
@@ -135,12 +312,22 @@ class _BookingPageState extends State<BookingPage> {
 
             // Time Slots
             ...slotKeys.map((slot) {
-              final status = timeSlotStatus[slot]!;
+              final slotId = timeSlots[slot]!;
+              final status = timeSlotStatus[slotId] ?? 'free';
               final index = slotKeys.indexOf(slot);
+              final isSelected = selectedSlotIndex == index;
+              final bool canTap = status.toLowerCase() == 'free';
+
               return Card(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Colors.white, width: 3),
+                  // Style: Show selection with border
+                  side: BorderSide(
+                    color: isSelected
+                        ? const Color(0xFF587A7A)
+                        : Colors.transparent,
+                    width: 3,
+                  ),
                 ),
                 color: getStatusColor(status),
                 margin: const EdgeInsets.symmetric(vertical: 6),
@@ -159,7 +346,7 @@ class _BookingPageState extends State<BookingPage> {
                       color: Colors.white,
                     ),
                   ),
-                  onTap: status.toLowerCase() != 'free'
+                  onTap: !canTap
                       ? null
                       : () {
                           setState(() {
@@ -182,11 +369,12 @@ class _BookingPageState extends State<BookingPage> {
 
       // Confirm Booking Bottom
       bottomSheet: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 60),
+        padding: const EdgeInsets.all(10.0),
         child: Card(
-          color: const Color(0xFF95C6C9), // Standard Primary
+          // Style: Match template's AppBar color
+          color: const Color(0xFF95C6C9),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -194,7 +382,7 @@ class _BookingPageState extends State<BookingPage> {
               children: [
                 Expanded(
                   child: Text(
-                    'Your booking status:\n $bookedSlots / 1 slots booked today.',
+                    'Your booking status:\n $bookedSlots / 1 slots selected.',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
@@ -205,59 +393,17 @@ class _BookingPageState extends State<BookingPage> {
                 ElevatedButton(
                   onPressed: selectedSlotIndex == -1
                       ? null
-                      : () {
-                          final selectedTime = slotKeys[selectedSlotIndex];
-                          showDialog(
-                            context: context,
-                            builder: (_) => AlertDialog(
-                              backgroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              title: const Text(
-                                'Confirm Booking',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                              content: Text(
-                                'DETAILS\n'
-                                'Room: ${widget.room.roomName}\n'
-                                'Date: $currentDate\n'
-                                'Time: $currentTime\n'
-                                'Slot: $selectedTime',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: const Text(
-                                    'OK',
-                                    style: TextStyle(
-                                      color: Color(
-                                        0xFF587A7A,
-                                      ), // Standard Accent
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                      : _showConfirmDialog,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
+                    // Style: Match template's primary button
+                    backgroundColor: const Color(0xFF587A7A),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
                       vertical: 12,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   child: const Text('Confirm Booking'),

@@ -8,7 +8,13 @@ import 'booking_page.dart'; // Your booking page
 import '../models/room_model.dart'; // The new room model
 
 class StudentBrowseRoomLists extends StatefulWidget {
-  const StudentBrowseRoomLists({super.key});
+  // --- FIX: Add userId to accept it from the parent ---
+  final int userId;
+
+  const StudentBrowseRoomLists({
+    super.key,
+    required this.userId, // Make it required
+  });
 
   @override
   State<StudentBrowseRoomLists> createState() => _StudentBrowseRoomListsState();
@@ -205,8 +211,11 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              // Pass the entire room object to the next page
-                              builder: (_) => BookingPage(room: room),
+                              // --- FIX: Pass the userId to the BookingPage ---
+                              builder: (_) => BookingPage(
+                                room: room,
+                                userId: widget.userId, // Pass the ID here
+                              ),
                             ),
                           );
                         }
