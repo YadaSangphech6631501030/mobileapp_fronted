@@ -3,12 +3,11 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http; // For API calls
 import 'dart:io'; // For SocketException
-// --- FIX 1: Moved dart:convert import to the top ---
-import 'dart:convert';
 
 import 'booking_page.dart'; // Your booking page
 // Ensure this import points correctly to your Room model
 import '../models/room_model.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class StudentBrowseRoomLists extends StatefulWidget {
   final int userId;
@@ -49,7 +48,7 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   }
 
   void _setBaseUrl() {
-    const String hostIp = '192.168.1.103'; // <-- Your IP
+    String? hostIp = dotenv.env['HOST_IP'];
     _baseUrl = 'http://$hostIp:3000/api';
   }
 

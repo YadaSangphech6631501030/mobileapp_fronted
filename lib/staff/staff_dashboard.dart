@@ -4,6 +4,7 @@ import 'dart:async'; // Import for Timer
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 // Import your new shared model
 // The '../' goes up one directory from 'staff' to 'lib'
@@ -18,7 +19,7 @@ class StaffDashboard extends StatefulWidget {
 
 class _StaffDashboardState extends State<StaffDashboard> {
   // --- API URL UPDATED WITH YOUR IP ---
-  final String _apiUrl = "http://192.168.1.103:3000/api/rooms";
+  final String _apiUrl = "http://${dotenv.env['HOST_IP']}:3000/api/rooms";
 
   // State variables to replace the FutureBuilder
   List<Room> _rooms = [];

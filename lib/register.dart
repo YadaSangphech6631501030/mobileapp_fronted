@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io'; // For SocketException
 import 'dart:async'; // For TimeoutException
 import 'package:flutter/foundation.dart'; // For kDebugMode
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class Register extends StatefulWidget {
   const Register({super.key});
@@ -34,7 +35,7 @@ class _RegisterState extends State<Register> {
   // --- Style Fix: Added _setBaseUrl, copied from login.dart ---
   void _setBaseUrl() {
     // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
-    const String hostIp = '192.168.1.103'; // <-- Your IP
+    String? hostIp = dotenv.env['HOST_IP']; // <-- Your IP
     _baseUrl = 'http://$hostIp:3000/api';
     if (kDebugMode) {
       debugPrint('API Base URL set to: $_baseUrl');

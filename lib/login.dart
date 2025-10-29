@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io'; // For SocketException
 import 'dart:async'; // For TimeoutException
 import 'register.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 // Destination pages
 import 'student/student_main_navigation.dart';
@@ -124,7 +125,7 @@ class _LoginState extends State<Login> {
       setState(() {
         isLoading = false;
         errorMessage =
-            'Cannot connect to server. Make sure you’re on the same Wi-Fi as 192.168.1.103.';
+            'Cannot connect to server. Make sure you’re on the same Wi-Fi as ${dotenv.env['HOST_IP']}.';
       });
     } catch (e) {
       setState(() {

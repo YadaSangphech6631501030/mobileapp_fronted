@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 // --- Data Model ---
 class Room {
@@ -54,7 +55,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   // --- Detect Correct Base URL ---
   void _setBaseUrl() {
     // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
-    const String hostIp = '192.168.1.103'; // <-- Your IP
+    String? hostIp = dotenv.env['HOST_IP']; // <-- Your IP
     _baseUrl = 'http://$hostIp:3000/api';
   }
 

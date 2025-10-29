@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http; // For API calls
 import 'dart:io'; // For SocketException
 
 import '../models/booking_model.dart'; // Import the new booking model
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class RequestStatus extends StatefulWidget {
   // We now require the userId and role to fetch the correct data
@@ -34,7 +35,7 @@ class _RequestStatusState extends State<RequestStatus> {
 
   void _setBaseUrl() {
     // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
-    const String hostIp = '192.168.1.103'; // <-- Your IP
+    String? hostIp = dotenv.env['HOST_IP']; // <-- Your IP
     _baseUrl = 'http://$hostIp:3000/api';
   }
 
