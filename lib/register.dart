@@ -1,10 +1,7 @@
-// Register page
-// User have to input username, email, password and confirm password
-// User have to input all of information if not show error message
-// After register successful bring user back to login page
-// Add some text button to bring user back to login page
-
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter/foundation.dart'; // For kDebugMode
 
 class Register extends StatefulWidget {
   const Register({super.key});
@@ -18,27 +15,97 @@ class _RegisterState extends State<Register> {
   final TextEditingController usernameController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
-  final TextEditingController confirmPasswordController = TextEditingController();
+  final TextEditingController confirmPasswordController =
+      TextEditingController();
 
   bool isLoading = false;
 
+  // --- IMPORTANT ---
+  // Replace this with your actual API server address.
+  // - If using Android Emulator with a local server: 'http://10.0.2.2:PORT'
+  // - If using iOS Simulator with a local server: 'http://localhost:PORT'
+  // - If using a deployed server: 'http://your-api-domain.com'
+  // Make sure your Node.js server is running and accessible.
+  // The path '/register' corresponds to your register function.
+  final String _apiUrl = "http://10.0.2.2:3000/register";
+
+  @override
+  void dispose() {
+    // Clean up the controllers when the widget is disposed.
+    usernameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  /// Shows a customized SnackBar message.
+  void _showSnackBar(String message, {bool isError = false}) {
+    // Check if the widget is still in the tree.
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.redAccent : Colors.green,
+      ),
+    );
+  }
+
   void registerUser() async {
+    // 1. Validate the form
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => isLoading = true);
 
-    // TODO: connect API or Firebase here
-    await Future.delayed(const Duration(seconds: 2)); // mock delay
+    try {
+      // 2. Prepare the data to send
+      // The backend handles hashing, Flutter sends the raw password.
+      final body = jsonEncode({
+        'username': usernameController.text,
+        'email': emailController.text,
+        'password': passwordController.text,
+        'confirmPassword': confirmPasswordController.text,
+      });
 
-    setState(() => isLoading = false);
+      // 3. Send the POST request to the API
+      final response = await http
+          .post(
+            Uri.parse(_apiUrl),
+            headers: {'Content-Type': 'application/json'},
+            body: body,
+          )
+          .timeout(const Duration(seconds: 10)); // 10-second timeout
 
-    // Show success message
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Register successful!")),
-    );
+      // 4. Handle the response
+      final responseBody = jsonDecode(response.body);
 
-    // Navigate back to login page
-    Navigator.pop(context);
+      if (response.statusCode == 201) {
+        // SUCCESS (Created)
+        _showSnackBar("Register successful!");
+        if (mounted) {
+          Navigator.pop(context); // Bring user back to login page
+        }
+      } else {
+        // ERROR (400, 409, 500, etc.)
+        // Show the error message from the API
+        String errorMessage = responseBody['error'] ?? 'Registration failed.';
+        _showSnackBar(errorMessage, isError: true);
+      }
+    } catch (e) {
+      // 5. Handle network or other exceptions
+      if (kDebugMode) {
+        print("Registration Error: $e");
+      }
+      _showSnackBar(
+        'Failed to connect to the server. Please check your connection.',
+        isError: true,
+      );
+    } finally {
+      // 6. Stop the loading indicator
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
   }
 
   @override
@@ -58,7 +125,11 @@ class _RegisterState extends State<Register> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: 20),
-                const Icon(Icons.meeting_room, size: 80, color: Color(0xFF2B6C6C)),
+                const Icon(
+                  Icons.meeting_room,
+                  size: 80,
+                  color: Color(0xFF2B6C6C),
+                ),
                 const SizedBox(height: 10),
                 const Text(
                   'Room reservation',
@@ -71,10 +142,7 @@ class _RegisterState extends State<Register> {
                 const SizedBox(height: 25),
                 const Text(
                   'Register',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 20),
                 Form(
@@ -85,16 +153,23 @@ class _RegisterState extends State<Register> {
                         controller: usernameController,
                         label: "UserName",
                         icon: Icons.person_outline,
-                        validator: (value) =>
-                            value!.isEmpty ? "Please enter your username" : null,
+                        validator: (value) => value!.isEmpty
+                            ? "Please enter your username"
+                            : null,
                       ),
                       const SizedBox(height: 15),
                       _buildInputField(
                         controller: emailController,
                         label: "Email",
                         icon: Icons.email_outlined,
-                        validator: (value) =>
-                            value!.isEmpty ? "Please enter your email" : null,
+                        validator: (value) {
+                          if (value!.isEmpty) return "Please enter your email";
+                          // Simple email validation
+                          if (!RegExp(r'\S+@\S+\.\S+').hasMatch(value)) {
+                            return "Please enter a valid email";
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 15),
                       _buildInputField(
@@ -102,8 +177,15 @@ class _RegisterState extends State<Register> {
                         label: "Password",
                         icon: Icons.lock_outline,
                         obscureText: true,
-                        validator: (value) =>
-                            value!.isEmpty ? "Please enter your password" : null,
+                        validator: (value) {
+                          if (value!.isEmpty) {
+                            return "Please enter your password";
+                          }
+                          if (value.length < 6) {
+                            return "Password must be at least 6 characters";
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 15),
                       _buildInputField(
@@ -132,7 +214,14 @@ class _RegisterState extends State<Register> {
                             ),
                           ),
                           child: isLoading
-                              ? const CircularProgressIndicator(color: Colors.white)
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 3,
+                                  ),
+                                )
                               : const Text(
                                   "Register",
                                   style: TextStyle(
@@ -150,6 +239,7 @@ class _RegisterState extends State<Register> {
                           const Text("Already have accounts? "),
                           GestureDetector(
                             onTap: () {
+                              // Navigate back to login page
                               Navigator.pop(context);
                             },
                             child: const Text(
@@ -187,10 +277,10 @@ class _RegisterState extends State<Register> {
       decoration: InputDecoration(
         prefixIcon: Icon(icon, color: Colors.black54),
         labelText: label,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(25),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(25)),
       ),
+      // Automatically validate as the user types, after the first submission attempt
+      autovalidateMode: AutovalidateMode.onUserInteraction,
     );
   }
 }

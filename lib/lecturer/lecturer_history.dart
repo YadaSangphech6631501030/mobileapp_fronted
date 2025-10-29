@@ -56,27 +56,28 @@ class _LecturerHistoryState extends State<LecturerHistory> {
   @override
   Widget build(BuildContext context) {
     final filtered = _historyList.where((item) {
-      final okSearch = item['student']!
-          .toLowerCase()
-          .contains(_searchText.toLowerCase());
+      final okSearch = item['student']!.toLowerCase().contains(
+        _searchText.toLowerCase(),
+      );
       final okDate = _filterDateStr == null || item['date'] == _filterDateStr;
       return okSearch && okDate;
     }).toList();
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF8FBCBB),
+        backgroundColor: Colors.teal,
         elevation: 0,
         title: const Text(
           'History',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.white,
+            fontSize: 22,
           ),
         ),
       ),
       body: Container(
-        color: const Color(0xFFF2F6F6),
+        color: Colors.teal.shade50,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -94,8 +95,10 @@ class _LecturerHistoryState extends State<LecturerHistory> {
                         filled: true,
                         fillColor: Colors.white,
                         isDense: true,
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                           borderSide: const BorderSide(color: Colors.black12),
@@ -175,8 +178,10 @@ class _LecturerHistoryState extends State<LecturerHistory> {
                             _line('Time', it['time']!),
                             Row(
                               children: [
-                                const Text('Status: ',
-                                    style: TextStyle(fontSize: 12.5)),
+                                const Text(
+                                  'Status: ',
+                                  style: TextStyle(fontSize: 12.5),
+                                ),
                                 Text(
                                   it['status']!,
                                   style: TextStyle(
@@ -213,8 +218,19 @@ class _LecturerHistoryState extends State<LecturerHistory> {
       final m = int.parse(yyyyMMdd.substring(5, 7));
       final d = int.parse(yyyyMMdd.substring(8, 10));
       const months = [
-        '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+        '',
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
       ];
       return '$d ${months[m]} $y';
     } catch (_) {

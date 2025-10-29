@@ -1,13 +1,14 @@
-// Login page
-// User have to input  usernaeme or email and password for login
-// Add some error message in case that user input wrong information
-// Add text button for link to register page
-// Make condition for login by user role
-//  role student -> student_browse_room_lists
-//  role lecturer -> lecturer_dashboard
-//  role staff -> staff_dashboard
-
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'dart:io'; // For SocketException
+import 'dart:async'; // For TimeoutException
+import 'register.dart';
+
+// Destination pages
+import 'student/student_main_navigation.dart';
+import 'lecturer/lecturer_main_navigation.dart';
+import 'staff/staff_main_navigation.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -24,42 +25,112 @@ class _LoginState extends State<Login> {
   bool isLoading = false;
   String? errorMessage;
 
-  // จำลองข้อมูลผู้ใช้
-  final List<Map<String, String>> users = [
-    {'username': 'toon', 'password': '1234', 'role': 'student'},
-    {'username': 'lecturerJohn', 'password': 'abcd', 'role': 'lecturer'},
-    {'username': 'adminStaff', 'password': 'admin', 'role': 'staff'},
-  ];
+  String _baseUrl = '';
 
-  void login() async {
+  @override
+  void initState() {
+    super.initState();
+    _setBaseUrl();
+  }
+
+  // --- Set backend IP ---
+  void _setBaseUrl() {
+    // ✅ You requested to use your computer's Wi-Fi IP
+    const String hostIp = '172.20.10.3';
+    _baseUrl = 'http://$hostIp:3000/api';
+    debugPrint('API Base URL set to: $_baseUrl');
+  }
+
+  Future<void> login() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => isLoading = true);
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
 
-    await Future.delayed(const Duration(seconds: 1)); 
+    final String apiUrl = "$_baseUrl/auth/login";
+    final body = json.encode({
+      'username': usernameController.text.trim(),
+      'password': passwordController.text.trim(),
+    });
 
-    String username = usernameController.text.trim();
-    String password = passwordController.text.trim();
+    try {
+      debugPrint('Login: POST $apiUrl');
+      debugPrint('Login: request body: $body');
 
-    final user = users.firstWhere(
-      (u) => u['username'] == username && u['password'] == password,
-      orElse: () => {},
-    );
+      final response = await http
+          .post(
+            Uri.parse(apiUrl),
+            headers: {'Content-Type': 'application/json; charset=UTF-8'},
+            body: body,
+          )
+          .timeout(const Duration(seconds: 10));
 
-    setState(() => isLoading = false);
+      setState(() => isLoading = false);
 
-    if (user.isNotEmpty) {
-      setState(() => errorMessage = null);
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final String role = data['role'];
+        final int userId = data['id'];
+        final String username = data['username'];
 
-      if (user['role'] == 'student') {
-        Navigator.pushReplacementNamed(context, '/student_browse_room_lists');
-      } else if (user['role'] == 'lecturer') {
-        Navigator.pushReplacementNamed(context, '/lecturer_dashboard');
-      } else if (user['role'] == 'staff') {
-        Navigator.pushReplacementNamed(context, '/staff_dashboard');
+        if (!mounted) return;
+
+        // Navigate to correct role page
+        if (role == 'student') {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  StudentMainNavigation(userId: userId, username: username),
+            ),
+          );
+        } else if (role == 'lecturer') {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  LecturerMainNavigation(userId: userId, username: username),
+            ),
+          );
+        } else if (role == 'staff') {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  StaffMainNavigation(userId: userId, username: username),
+            ),
+          );
+        } else {
+          setState(() {
+            errorMessage = "Login successful but role '$role' not recognized.";
+          });
+        }
+      } else {
+        debugPrint('Login: server responded ${response.statusCode}');
+        debugPrint('Login: response body: ${response.body}');
+        final data = json.decode(response.body);
+        setState(() {
+          errorMessage = data['error'] ?? "Invalid username or password.";
+        });
       }
-    } else {
-      setState(() => errorMessage = "Incorrect username or password.");
+    } on TimeoutException catch (_) {
+      setState(() {
+        isLoading = false;
+        errorMessage = 'Connection timed out. Check if the backend is running.';
+      });
+    } on SocketException catch (_) {
+      setState(() {
+        isLoading = false;
+        errorMessage =
+            'Cannot connect to server. Make sure you’re on the same Wi-Fi as 192.168.1.103.';
+      });
+    } catch (e) {
+      setState(() {
+        isLoading = false;
+        errorMessage = 'Unexpected error: $e';
+      });
     }
   }
 
@@ -79,11 +150,14 @@ class _LoginState extends State<Login> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(height: 20),
-                const Icon(Icons.meeting_room, size: 80, color: Color(0xFF2B6C6C)),
+                const Icon(
+                  Icons.meeting_room,
+                  size: 80,
+                  color: Color(0xFF2B6C6C),
+                ),
                 const SizedBox(height: 10),
                 const Text(
-                  'Room reservation',
+                  'Room Reservation',
                   style: TextStyle(
                     fontSize: 16,
                     color: Color(0xFF2B6C6C),
@@ -93,10 +167,7 @@ class _LoginState extends State<Login> {
                 const SizedBox(height: 25),
                 const Text(
                   'Login',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 20),
                 Form(
@@ -105,10 +176,11 @@ class _LoginState extends State<Login> {
                     children: [
                       _buildInputField(
                         controller: usernameController,
-                        label: "UserName",
+                        label: "Username",
                         icon: Icons.person_outline,
-                        validator: (value) =>
-                            value!.isEmpty ? "Please enter your username" : null,
+                        validator: (value) => value!.isEmpty
+                            ? "Please enter your username"
+                            : null,
                       ),
                       const SizedBox(height: 15),
                       _buildInputField(
@@ -116,16 +188,24 @@ class _LoginState extends State<Login> {
                         label: "Password",
                         icon: Icons.lock_outline,
                         obscureText: true,
-                        validator: (value) =>
-                            value!.isEmpty ? "Please enter your password" : null,
+                        validator: (value) => value!.isEmpty
+                            ? "Please enter your password"
+                            : null,
                       ),
                       const SizedBox(height: 10),
                       if (errorMessage != null)
-                        Text(
-                          errorMessage!,
-                          style: const TextStyle(color: Colors.red),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8.0),
+                          child: Text(
+                            errorMessage!,
+                            style: const TextStyle(
+                              color: Colors.red,
+                              fontSize: 14,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      const SizedBox(height: 25),
+                      const SizedBox(height: 15),
                       SizedBox(
                         width: double.infinity,
                         height: 45,
@@ -138,7 +218,14 @@ class _LoginState extends State<Login> {
                             ),
                           ),
                           child: isLoading
-                              ? const CircularProgressIndicator(color: Colors.white)
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 3,
+                                  ),
+                                )
                               : const Text(
                                   "Login",
                                   style: TextStyle(
@@ -156,7 +243,12 @@ class _LoginState extends State<Login> {
                           const Text("Don’t have an account? "),
                           GestureDetector(
                             onTap: () {
-                              Navigator.pushNamed(context, '/register');
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const Register(),
+                                ),
+                              );
                             },
                             child: const Text(
                               "Register",
@@ -193,30 +285,7 @@ class _LoginState extends State<Login> {
       decoration: InputDecoration(
         prefixIcon: Icon(icon, color: Colors.black54),
         labelText: label,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(25),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInputField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    bool obscureText = false,
-    String? Function(String?)? validator,
-  }) {
-    return TextFormField(
-      controller: controller,
-      obscureText: obscureText,
-      validator: validator,
-      decoration: InputDecoration(
-        prefixIcon: Icon(icon, color: Colors.black54),
-        labelText: label,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(25),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(25)),
       ),
     );
   }

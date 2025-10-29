@@ -151,13 +151,26 @@ class _RequestStatusState extends State<RequestStatus> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Use model properties
-                Text('Date: ${request.bookingDate}'),
-                Text('Time: ${request.timePeriod}'),
+                Text(
+                  'Date: ${request.bookingDate}',
+                  style: const TextStyle(
+                    fontSize: 14, // <-- CHANGED
+                    color: Colors.black54, // <-- CHANGED
+                  ),
+                ),
+                Text(
+                  'Time: ${request.timePeriod}',
+                  style: const TextStyle(
+                    fontSize: 14, // <-- CHANGED
+                    color: Colors.black54, // <-- CHANGED
+                  ),
+                ),
                 Text(
                   'Status: ${request.status}',
                   style: const TextStyle(
                     color: Colors.orange, // Pending is orange
                     fontWeight: FontWeight.bold,
+                    fontSize: 14, // <-- CHANGED
                   ),
                 ),
               ],
@@ -171,13 +184,13 @@ class _RequestStatusState extends State<RequestStatus> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: const Color(0xFFF5F5F5), // Standard BG
       appBar: AppBar(
         title: const Text(
           'Request Status',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF95C6C9),
+        backgroundColor: const Color(0xFF95C6C9), // Standard AppBar
         iconTheme: const IconThemeData(
           color: Colors.white,
         ), // Makes back arrow white

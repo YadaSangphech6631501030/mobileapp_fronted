@@ -39,8 +39,8 @@ class StaffRoomManagement extends StatefulWidget {
 class _StaffRoomManagementState extends State<StaffRoomManagement> {
   late String _baseUrl; // will be set dynamically
 
-  // _selectedIndex variable removed
-  List<Room> _rooms = [];
+  List<Room> _allRooms = []; // Renamed for clarity
+  String _searchQuery = ''; // State for search query
   bool _isLoading = true;
   String? _error;
 
@@ -74,7 +74,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         setState(() {
-          _rooms = data.map((json) => Room.fromJson(json)).toList();
+          _allRooms = data.map((json) => Room.fromJson(json)).toList();
           _isLoading = false;
         });
       } else {
@@ -83,7 +83,8 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     } on SocketException {
       setState(() {
         _isLoading = false;
-        _error = 'Cannot connect to server. Check network or backend.';
+        _error =
+            'Network error. Please check your connection and the IP address.';
       });
       _showErrorSnackbar(_error!);
     } on TimeoutException {
@@ -201,93 +202,110 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   void _showErrorSnackbar(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.red),
+      SnackBar(
+        content: Text(message),
+        // Style: Match template's error color
+        backgroundColor: Colors.redAccent,
+      ),
     );
   }
 
   void _showSuccessSnackbar(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.green[600]),
+      SnackBar(
+        content: Text(message),
+        // Style: Match template's success color
+        backgroundColor: Colors.green,
+      ),
     );
   }
 
   // --- Status Color Helper ---
   Color _getStatusColor(String status) {
+    // Style: Match template's status colors
     return status.toLowerCase() == 'available'
-        ? Colors.green[700]!
-        : Colors.red[700]!;
+        ? Colors.green
+        : Colors.redAccent;
   }
 
   // --- UI ---
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Style: Match template's background color
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: _buildAppBar(),
-      body: Column(
-        children: [
-          _buildSearchAndAddRow(),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _fetchRooms,
-              child: _buildRoomList(),
+      body: Padding(
+        // Style: Add main padding
+        padding: const EdgeInsets.all(10.0),
+        child: Column(
+          children: [
+            _buildSearchAndAddRow(),
+            const SizedBox(height: 10),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _fetchRooms,
+                child: _buildRoomList(),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-      // bottomNavigationBar property removed
     );
   }
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: const Color(0xFFB2DFDB),
+      // Style: Match template's AppBar color
+      backgroundColor: const Color(0xFF95C6C9),
       elevation: 0,
       title: const Text(
         'Room Management',
+        // Style: Match template's AppBar title
         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
       ),
+      iconTheme: const IconThemeData(color: Colors.white),
     );
   }
 
   Widget _buildSearchAndAddRow() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: "Search room",
-                hintStyle: TextStyle(color: Colors.grey[600]),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8.0),
-                  borderSide: BorderSide(color: Colors.grey.shade400),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8.0),
-                  borderSide: BorderSide(color: Colors.grey.shade400),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 0,
-                ),
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            // Style: Match template's search bar
+            decoration: InputDecoration(
+              hintText: "Search room",
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
               ),
-              onChanged: (value) {
-                // You can add search filter logic here
-              },
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            onChanged: (value) {
+              setState(() => _searchQuery = value);
+            },
+          ),
+        ),
+        const SizedBox(width: 8),
+        // Style: Match template's primary button color
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF587A7A),
+            minimumSize: const Size(48, 48), // Make it squarish
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            icon: const Icon(Icons.add, size: 36),
-            color: const Color(0xFF4A6A6A),
-            onPressed: () => _showAddEditRoomDialog(),
-          ),
-        ],
-      ),
+          onPressed: () => _showAddEditRoomDialog(),
+          child: const Icon(Icons.add, color: Colors.white, size: 28),
+        ),
+      ],
     );
   }
 
@@ -295,51 +313,91 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
 
     if (_error != null) {
+      // Style: Match template's error message block
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Text(
-            "Error: $_error",
-            style: const TextStyle(color: Colors.red),
-            textAlign: TextAlign.center,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                _error!,
+                style: const TextStyle(color: Colors.red, fontSize: 16),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _fetchRooms,
+                child: const Text('Try Again'),
+              ),
+            ],
           ),
         ),
       );
     }
 
-    if (_rooms.isEmpty) {
-      return const Center(child: Text("No rooms found."));
+    // --- Apply search filter ---
+    final filteredRooms = _allRooms.where((room) {
+      return room.roomName.toLowerCase().contains(_searchQuery.toLowerCase());
+    }).toList();
+
+    if (filteredRooms.isEmpty) {
+      // Style: Match template's empty state message
+      return const Center(
+        child: Text(
+          'No rooms found.',
+          style: TextStyle(fontSize: 16, color: Colors.grey),
+        ),
+      );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _rooms.length,
+      // Remove padding from here, it's on the body
+      itemCount: filteredRooms.length,
       itemBuilder: (context, index) {
-        final room = _rooms[index];
+        final room = filteredRooms[index];
+        final hasDescription =
+            room.roomDescription != null && room.roomDescription!.isNotEmpty;
+
         return Card(
-          elevation: 2,
-          margin: const EdgeInsets.symmetric(vertical: 8),
+          // Style: Match template's card style
+          elevation: 3,
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          color: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
           child: ListTile(
+            isThreeLine: hasDescription,
             title: Text(
               room.roomName,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              // Style: Match template's title text
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  room.roomDescription ?? "No description provided",
-                  style: TextStyle(color: Colors.grey[700]),
-                ),
-                const SizedBox(height: 4),
+                if (hasDescription)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4.0, bottom: 4.0),
+                    child: Text(
+                      room.roomDescription!,
+                      // Style: Match template's subtitle text
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.black54,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 Text(
                   "Status: ${room.status}",
+                  // Style: Match template's status text
                   style: TextStyle(
                     color: _getStatusColor(room.status),
                     fontWeight: FontWeight.w500,
+                    fontSize: 14,
                   ),
                 ),
               ],
@@ -363,7 +421,22 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     );
   }
 
-  // _buildBottomNav() method removed
+  // --- DIALOGS ---
+
+  // Helper for dialog text fields
+  InputDecoration _dialogTextFieldDecoration(String label) {
+    // Style: Match template's search bar style (filled, no border)
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: const Color(0xFFF5F5F5),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    );
+  }
 
   void _showAddEditRoomDialog({Room? room}) {
     final bool isEditing = room != null;
@@ -383,6 +456,10 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              // Style: Match template's dialog shape
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               title: Text(isEditing ? "Edit Room" : "Add Room"),
               content: Form(
                 key: formKey,
@@ -392,11 +469,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                     children: [
                       TextFormField(
                         controller: nameController,
-                        decoration: const InputDecoration(
-                          labelText: "Room Name",
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.meeting_room),
-                        ),
+                        decoration: _dialogTextFieldDecoration("Room Name"),
                         validator: (value) => value == null || value.isEmpty
                             ? 'Please enter a room name'
                             : null,
@@ -404,11 +477,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                       const SizedBox(height: 16),
                       DropdownButtonFormField<String>(
                         value: selectedStatus,
-                        decoration: const InputDecoration(
-                          labelText: "Status",
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.toggle_on),
-                        ),
+                        decoration: _dialogTextFieldDecoration("Status"),
                         items: ['Available', 'Disable']
                             .map(
                               (s) => DropdownMenuItem(value: s, child: Text(s)),
@@ -420,10 +489,8 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: descController,
-                        decoration: const InputDecoration(
-                          labelText: "Room Description (Optional)",
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.description),
+                        decoration: _dialogTextFieldDecoration(
+                          "Room Description (Optional)",
                         ),
                         maxLines: 2,
                       ),
@@ -433,10 +500,17 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
               ),
               actions: [
                 TextButton(
+                  // Style: Match template's muted cancel button
+                  style: TextButton.styleFrom(foregroundColor: Colors.grey),
                   onPressed: () => Navigator.pop(context),
                   child: const Text("Cancel"),
                 ),
                 ElevatedButton(
+                  // Style: Match template's primary action button
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF587A7A),
+                    foregroundColor: Colors.white,
+                  ),
                   onPressed: () {
                     if (formKey.currentState!.validate()) {
                       Navigator.pop(context);
@@ -471,17 +545,27 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
       context: context,
       builder: (context) {
         return AlertDialog(
+          // Style: Match template's dialog shape
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           title: const Text("Confirm Delete"),
           content: Text(
             "Are you sure you want to delete '${room.roomName}'? This cannot be undone.",
           ),
           actions: [
             TextButton(
+              // Style: Match template's muted cancel button
+              style: TextButton.styleFrom(foregroundColor: Colors.grey),
               onPressed: () => Navigator.pop(context),
               child: const Text("Cancel"),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              // Style: Match template's destructive action button
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () {
                 Navigator.pop(context);
                 _deleteRoom(room.roomId, room.roomName);

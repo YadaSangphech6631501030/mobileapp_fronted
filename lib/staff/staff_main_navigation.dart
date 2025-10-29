@@ -5,7 +5,10 @@ import 'staff_history.dart';
 import '../account.dart';
 
 class StaffMainNavigation extends StatefulWidget {
-  const StaffMainNavigation({super.key});
+  final int? userId;
+  final String? username;
+
+  const StaffMainNavigation({super.key, this.userId, this.username});
 
   @override
   State<StaffMainNavigation> createState() => _StaffMainNavigationState();
@@ -14,11 +17,11 @@ class StaffMainNavigation extends StatefulWidget {
 class _StaffMainNavigationState extends State<StaffMainNavigation> {
   int _selectedIndex = 0;
 
-  static const List<Widget> _pages = <Widget>[
-    StaffDashboard(),
-    StaffRoomManagement(),
-    StaffHistory(),
-    Account(),
+  List<Widget> get _pages => <Widget>[
+    const StaffDashboard(),
+    const StaffRoomManagement(),
+    const StaffHistory(),
+    Account(username: widget.username ?? 'Staff'),
   ];
 
   void _onItemTapped(int index) {
@@ -35,18 +38,30 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFF587A7A),
-        unselectedItemColor: Colors.white,
-        backgroundColor: const Color(0xFFB2DFDB),
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
+        selectedItemColor: Colors.white,
+        unselectedItemColor: Colors.teal.shade100,
+        backgroundColor: Colors.teal,
+        selectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 15,
+        ),
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(
-            icon: Icon(Icons.door_sliding),
+            icon: Icon(Icons.home, color: Colors.white),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.door_sliding, color: Colors.white),
             label: 'Rooms',
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.history, color: Colors.white),
+            label: 'History',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person, color: Colors.white),
+            label: 'Account',
+          ),
         ],
       ),
     );

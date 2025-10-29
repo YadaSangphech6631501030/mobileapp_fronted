@@ -5,7 +5,10 @@ import 'lecturer_history.dart';
 import '../account.dart';
 
 class LecturerMainNavigation extends StatefulWidget {
-  const LecturerMainNavigation({super.key});
+  final int? userId;
+  final String? username;
+
+  const LecturerMainNavigation({super.key, this.userId, this.username});
 
   @override
   State<LecturerMainNavigation> createState() => _LecturerMainNavigationState();
@@ -14,11 +17,11 @@ class LecturerMainNavigation extends StatefulWidget {
 class _LecturerMainNavigationState extends State<LecturerMainNavigation> {
   int _selectedIndex = 0;
 
-  static const List<Widget> _pages = <Widget>[
-    LecturerDashboard(),
-    CheckRequest(),
-    LecturerHistory(),
-    Account(),
+  List<Widget> get _pages => <Widget>[
+    const LecturerDashboard(),
+    const CheckRequest(),
+    const LecturerHistory(),
+    Account(username: widget.username ?? 'Lecturer'),
   ];
 
   void _onItemTapped(int index) {
@@ -35,18 +38,30 @@ class _LecturerMainNavigationState extends State<LecturerMainNavigation> {
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFF587A7A),
-        unselectedItemColor: Colors.white,
-        backgroundColor: const Color(0xFF8FBCBB),
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
+        selectedItemColor: Colors.white,
+        unselectedItemColor: Colors.teal.shade100,
+        backgroundColor: Colors.teal,
+        selectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 15,
+        ),
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(
-            icon: Icon(Icons.playlist_add_check),
+            icon: Icon(Icons.home, color: Colors.white),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.playlist_add_check, color: Colors.white),
             label: 'Requests',
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.history, color: Colors.white),
+            label: 'History',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person, color: Colors.white),
+            label: 'Account',
+          ),
         ],
       ),
     );

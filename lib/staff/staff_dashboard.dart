@@ -155,12 +155,18 @@ class _StaffDashboardState extends State<StaffDashboard> {
       appBar: AppBar(
         title: const Text(
           'Dashboard',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 24,
+            fontFamily: 'Roboto',
+          ),
         ),
-        backgroundColor: const Color(0xFFB2DFDB), // Teal color from image
+        backgroundColor: Colors.teal,
         elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
-      backgroundColor: const Color(0xFFF5F5F5), // Light grey background
+      backgroundColor: Colors.teal.shade50,
       // 2. Body with RefreshIndicator to handle loading/error/data states
       body: RefreshIndicator(
         onRefresh: _fetchRooms, // Pull-to-refresh
@@ -288,12 +294,9 @@ class _StaffDashboardState extends State<StaffDashboard> {
     required Color color,
   }) {
     return Card(
-      elevation: 3,
-      shadowColor: Colors.black.withOpacity(0.3),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.black.withOpacity(0.5), width: 1.5),
-      ),
+      elevation: 2, // <-- CHANGED
+      // shadowColor and side removed for consistency
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       color: color,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -339,18 +342,24 @@ class _StaffDashboardState extends State<StaffDashboard> {
           children: [
             Text(
               room.roomName,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                fontSize: 16, // <-- CHANGED
+                fontWeight: FontWeight.bold, // <-- CHANGED
+              ),
             ),
             Row(
               children: [
                 const Text(
                   'Status: ',
-                  style: TextStyle(fontSize: 15, color: Colors.black54),
+                  style: TextStyle(
+                    fontSize: 14, // <-- CHANGED
+                    color: Colors.black54, // <-- CHANGED
+                  ),
                 ),
                 Text(
                   room.status,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 14, // <-- CHANGED
                     fontWeight: FontWeight.bold,
                     color: _getStatusColor(room.status),
                   ),

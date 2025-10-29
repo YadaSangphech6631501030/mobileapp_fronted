@@ -5,7 +5,10 @@ import 'student_history.dart';
 import '../account.dart';
 
 class StudentMainNavigation extends StatefulWidget {
-  const StudentMainNavigation({super.key});
+  final int? userId;
+  final String? username;
+
+  const StudentMainNavigation({super.key, this.userId, this.username});
 
   @override
   State<StudentMainNavigation> createState() => _StudentMainNavigationState();
@@ -14,11 +17,11 @@ class StudentMainNavigation extends StatefulWidget {
 class _StudentMainNavigationState extends State<StudentMainNavigation> {
   int _selectedIndex = 0;
 
-  static const List<Widget> _pages = <Widget>[
-    StudentBrowseRoomLists(), // from student_browse_room_lists.dart
-    RequestStatus(userId: 1, role: 'student'), // from request_status.dart
-    StudentHistory(), // from student_history.dart
-    Account(), // from account.dart
+  List<Widget> get _pages => <Widget>[
+    const StudentBrowseRoomLists(), // from student_browse_room_lists.dart
+    RequestStatus(userId: widget.userId ?? 1, role: 'student'),
+    const StudentHistory(), // from student_history.dart
+    Account(username: widget.username ?? 'Student'), // from account.dart
   ];
 
   void _onItemTapped(int index) {
@@ -35,21 +38,30 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFF587A7A),
-        unselectedItemColor: Colors.white,
-        backgroundColor: const Color(0xFF8FBCBB),
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
+        selectedItemColor: Colors.white,
+        unselectedItemColor: Colors.teal.shade100,
+        backgroundColor: Colors.teal,
+        selectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 15,
+        ),
         items: const [
           BottomNavigationBarItem(
-            icon: Icon(Icons.meeting_room),
+            icon: Icon(Icons.meeting_room, color: Colors.white),
             label: 'Rooms',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.pending_actions),
+            icon: Icon(Icons.pending_actions, color: Colors.white),
             label: 'Status',
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.history, color: Colors.white),
+            label: 'History',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person, color: Colors.white),
+            label: 'Account',
+          ),
         ],
       ),
     );

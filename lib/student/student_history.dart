@@ -1,3 +1,5 @@
+// lib/student_history.dart
+
 import 'package:flutter/material.dart';
 
 class StudentHistory extends StatefulWidget {
@@ -54,32 +56,32 @@ class _StudentHistoryState extends State<StudentHistory> {
   @override
   Widget build(BuildContext context) {
     final filtered = _historyList.where((item) {
-      final okSearch = item['approver']!
-          .toLowerCase()
-          .contains(_searchText.toLowerCase());
+      final okSearch = item['approver']!.toLowerCase().contains(
+        _searchText.toLowerCase(),
+      );
       final okDate = _filterDateStr == null || item['date'] == _filterDateStr;
       return okSearch && okDate;
     }).toList();
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF8FBCBB),
+        backgroundColor: Colors.teal,
         elevation: 0,
         title: const Text(
           'History',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.white,
+            fontSize: 22,
           ),
         ),
       ),
       body: Container(
-        color: const Color(0xFFF2F6F6),
+        color: Colors.teal.shade50,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(10), // <-- CHANGED
           child: Column(
             children: [
-              
               Row(
                 children: [
                   Expanded(
@@ -91,48 +93,44 @@ class _StudentHistoryState extends State<StudentHistory> {
                         prefixIcon: const Icon(Icons.search),
                         filled: true,
                         fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, // <-- CHANGED
+                        ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Colors.black12),
+                          borderRadius: BorderRadius.circular(
+                            12,
+                          ), // <-- CHANGED
+                          borderSide: BorderSide.none, // <-- CHANGED
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Material(
-                    color: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      side: const BorderSide(color: Colors.black12),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: DateTime.now(),
-                          firstDate: DateTime(2024),
-                          lastDate: DateTime(2026),
-                          helpText: 'Select date for filter',
-                        );
-                        if (picked != null) {
-                          setState(() => _filterDateStr = _yyyyMMdd(picked));
-                        }
-                      },
-                      child: const SizedBox(
-                        height: 42,
-                        width: 42,
-                        child: Icon(Icons.filter_alt_rounded),
-                      ),
-                    ),
+
+                  // --- WIDGET REPLACED ---
+                  // Replaced Material/InkWell with IconButton
+                  // to match the style of student_browse_room_lists.dart
+                  IconButton(
+                    icon: const Icon(Icons.filter_alt, color: Colors.grey),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now(),
+                        firstDate: DateTime(2024),
+                        lastDate: DateTime(2026),
+                        helpText: 'Select date for filter',
+                      );
+                      if (picked != null) {
+                        setState(() => _filterDateStr = _yyyyMMdd(picked));
+                      }
+                    },
                   ),
+                  // --- END OF CHANGE ---
                 ],
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 10), // <-- CHANGED
 
-             
               Expanded(
                 child: ListView.builder(
                   itemCount: filtered.length,
@@ -155,7 +153,7 @@ class _StudentHistoryState extends State<StudentHistory> {
                               it['room']!,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 15,
+                                fontSize: 16,
                               ),
                             ),
                             const SizedBox(height: 5),
@@ -163,13 +161,18 @@ class _StudentHistoryState extends State<StudentHistory> {
                             _textLine('Time', it['time']!),
                             Row(
                               children: [
-                                const Text('Status: ',
-                                    style: TextStyle(fontSize: 13)),
+                                const Text(
+                                  'Status: ',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.black54,
+                                  ),
+                                ),
                                 Text(
                                   it['status']!,
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 13,
+                                    fontSize: 14,
                                     color: isApproved
                                         ? Colors.green[700]
                                         : Colors.red[700],
@@ -213,7 +216,7 @@ class _StudentHistoryState extends State<StudentHistory> {
         'Sep',
         'Oct',
         'Nov',
-        'Dec'
+        'Dec',
       ];
       return '$d ${months[m]} $y';
     } catch (_) {
@@ -226,7 +229,7 @@ class _StudentHistoryState extends State<StudentHistory> {
       padding: const EdgeInsets.only(bottom: 2),
       child: Text(
         '$title: $text',
-        style: const TextStyle(fontSize: 13),
+        style: const TextStyle(fontSize: 14, color: Colors.black54),
       ),
     );
   }

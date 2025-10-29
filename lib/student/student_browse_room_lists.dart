@@ -169,7 +169,10 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
                     padding: const EdgeInsets.only(top: 4.0, bottom: 4.0),
                     child: Text(
                       room.roomDescription!, // The "caption"
-                      style: const TextStyle(color: Colors.black54),
+                      style: const TextStyle(
+                        fontSize: 14, // <-- CHANGED
+                        color: Colors.black54,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -181,6 +184,7 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
                   style: TextStyle(
                     color: isAvailable ? Colors.green : Colors.redAccent,
                     fontWeight: FontWeight.w500,
+                    fontSize: 14, // <-- CHANGED
                   ),
                 ),
               ],
@@ -193,7 +197,7 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isAvailable
-                        ? const Color(0xFF5E8B8E)
+                        ? const Color(0xFF587A7A) // <-- CHANGED
                         : Colors.grey,
                   ),
                   onPressed: isAvailable
@@ -223,13 +227,13 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: const Color(0xFFF5F5F5), // Standard BG
       appBar: AppBar(
         title: const Text(
           'Browse Room Lists',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF95C6C9),
+        backgroundColor: const Color(0xFF95C6C9), // Standard AppBar
       ),
       body: Padding(
         padding: const EdgeInsets.all(10),

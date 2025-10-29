@@ -69,8 +69,10 @@ class _StaffHistoryState extends State<StaffHistory> {
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
       _filteredHistory = _allHistory.where((item) {
-        final matchesRoom = query.isEmpty || item['room']!.toLowerCase().contains(query);
-        final matchesStatus = _selectedStatus == 'All' || item['status'] == _selectedStatus;
+        final matchesRoom =
+            query.isEmpty || item['room']!.toLowerCase().contains(query);
+        final matchesStatus =
+            _selectedStatus == 'All' || item['status'] == _selectedStatus;
         return matchesRoom && matchesStatus;
       }).toList();
     });
@@ -148,28 +150,19 @@ class _StaffHistoryState extends State<StaffHistory> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Colors.teal.shade50,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.teal,
         elevation: 0,
         title: const Text(
           'History',
           style: TextStyle(
-            color: Colors.black87,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 22,
           ),
         ),
         centerTitle: true,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFE0F7FA), Color(0xFFB2EBF2)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-        ),
       ),
       body: Column(
         children: [
@@ -205,7 +198,10 @@ class _StaffHistoryState extends State<StaffHistory> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: Colors.teal, width: 1.5),
+                        borderSide: const BorderSide(
+                          color: Colors.teal,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -234,7 +230,10 @@ class _StaffHistoryState extends State<StaffHistory> {
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: _selectedStatus == 'Approved'
                           ? Colors.green.shade100
@@ -289,7 +288,11 @@ class _StaffHistoryState extends State<StaffHistory> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.history, size: 64, color: Colors.grey.shade400),
+                        Icon(
+                          Icons.history,
+                          size: 64,
+                          color: Colors.grey.shade400,
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           'No history found',
@@ -328,7 +331,8 @@ class _StaffHistoryState extends State<StaffHistory> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     item['room']!,
@@ -340,7 +344,9 @@ class _StaffHistoryState extends State<StaffHistory> {
                                   ),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: isApproved
                                           ? Colors.green.shade50
@@ -366,15 +372,32 @@ class _StaffHistoryState extends State<StaffHistory> {
                                 ],
                               ),
                               const SizedBox(height: 12),
-                              _buildInfoRow(Icons.calendar_today, 'Date', item['date']!),
+                              _buildInfoRow(
+                                Icons.calendar_today,
+                                'Date',
+                                item['date']!,
+                              ),
                               const SizedBox(height: 6),
-                              _buildInfoRow(Icons.access_time, 'Time', item['time']!),
+                              _buildInfoRow(
+                                Icons.access_time,
+                                'Time',
+                                item['time']!,
+                              ),
                               if (item['note']!.isNotEmpty) ...[
                                 const SizedBox(height: 6),
-                                _buildInfoRow(Icons.note, 'Note', item['note']!, isNote: true),
+                                _buildInfoRow(
+                                  Icons.note,
+                                  'Note',
+                                  item['note']!,
+                                  isNote: true,
+                                ),
                               ],
                               const SizedBox(height: 6),
-                              _buildInfoRow(Icons.person, 'Approver', item['approver']!),
+                              _buildInfoRow(
+                                Icons.person,
+                                'Approver',
+                                item['approver']!,
+                              ),
                             ],
                           ),
                         ),
@@ -387,7 +410,12 @@ class _StaffHistoryState extends State<StaffHistory> {
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String label, String value, {bool isNote = false}) {
+  Widget _buildInfoRow(
+    IconData icon,
+    String label,
+    String value, {
+    bool isNote = false,
+  }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

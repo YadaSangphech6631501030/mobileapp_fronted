@@ -1,10 +1,3 @@
-// In booking page use ListView to create every element
-// First item show current date and current time
-// Contain 4 time slot 08:00-10:00, 10:00-12:00, 13:00-15:00, 15:00-17:00
-// Student can book only 1 room per day
-// Students cannot book past time slots, they can only book from the current time slot onwards.
-// After select time slot student have to click confirm button after confirm show alert message Booking successful and bring user to request_status page
-
 // lib/booking_page.dart
 
 import 'dart:async';
@@ -38,7 +31,10 @@ class _BookingPageState extends State<BookingPage> {
   void initState() {
     super.initState();
     _updateDateTime();
-    timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateDateTime());
+    timer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _updateDateTime(),
+    );
   }
 
   void _updateDateTime() {
@@ -75,13 +71,16 @@ class _BookingPageState extends State<BookingPage> {
     final slotKeys = timeSlotStatus.keys.toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: Colors.teal.shade50,
       appBar: AppBar(
         title: Text(
           'Book: ${widget.room.roomName}',
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ), // <-- CHANGED
         ),
-        backgroundColor: const Color(0xFF95C6C9),
+        backgroundColor: Colors.teal,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -151,12 +150,16 @@ class _BookingPageState extends State<BookingPage> {
                   title: Text(
                     slot,
                     style: const TextStyle(
-                        fontWeight: FontWeight.w500, color: Colors.white),
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
                   ),
                   trailing: Text(
                     status.toUpperCase(),
                     style: const TextStyle(
-                        fontWeight: FontWeight.bold, color: Colors.white),
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                   onTap: status.toLowerCase() != 'free'
                       ? null
@@ -183,9 +186,10 @@ class _BookingPageState extends State<BookingPage> {
       bottomSheet: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 60),
         child: Card(
-          color: const Color(0xFF95C6C9),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          color: const Color(0xFF95C6C9), // Standard Primary
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
@@ -194,9 +198,10 @@ class _BookingPageState extends State<BookingPage> {
                   child: Text(
                     'Your booking status:\n $bookedSlots / 1 slots booked today.',
                     style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
                 ElevatedButton(
@@ -235,8 +240,11 @@ class _BookingPageState extends State<BookingPage> {
                                   child: const Text(
                                     'OK',
                                     style: TextStyle(
-                                        color: Colors.teal,
-                                        fontWeight: FontWeight.bold),
+                                      color: Color(
+                                        0xFF587A7A,
+                                      ), // Standard Accent
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -247,9 +255,12 @@ class _BookingPageState extends State<BookingPage> {
                     backgroundColor: Colors.green,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 12),
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   child: const Text('Confirm Booking'),
                 ),

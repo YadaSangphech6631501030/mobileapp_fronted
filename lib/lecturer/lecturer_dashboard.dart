@@ -156,15 +156,16 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
         title: const Text(
           "Dashboard",
           style: TextStyle(
-            color: Color(0xFF4A6A6A),
+            color: Colors.white,
             fontSize: 24,
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: const Color(0xFFB2DFDB), // Teal color from image
+        backgroundColor: Colors.teal,
         elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
-      backgroundColor: const Color(0xFFF5F5F5), // Light grey background
+      backgroundColor: Colors.teal.shade50,
       // 2. Body with RefreshIndicator to handle loading/error/data states
       body: RefreshIndicator(
         onRefresh: _fetchRooms, // Pull-to-refresh
