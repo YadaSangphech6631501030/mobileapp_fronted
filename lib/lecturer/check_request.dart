@@ -5,6 +5,7 @@
 // Request detail must contain Room name, time slot, status and student name
 
 // lib/staff/check_request.dart
+// lib/staff/check_request.dart
 import 'package:flutter/material.dart';
 
 class CheckRequest extends StatefulWidget {
@@ -118,17 +119,42 @@ class _CheckRequestState extends State<CheckRequest> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text('Date: ${request['date']}'),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Status: ${request['status']}',
-                    style: TextStyle(
-                      color: getStatusColor(request['status']),
-                      fontWeight: FontWeight.w600,
-                    ),
+
+                  // 🔹 Date with icon
+                  Row(
+                    children: [
+                      const Icon(Icons.calendar_today, size: 18, color: Colors.grey),
+                      const SizedBox(width: 6),
+                      Text(request['date']),
+                    ],
                   ),
                   const SizedBox(height: 4),
-                  Text('By: ${request['student']}'),
+
+                  // 🔹 Status with icon
+                  Row(
+                    children: [
+                      const Icon(Icons.info, size: 18, color: Colors.grey),
+                      const SizedBox(width: 6),
+                      Text(
+                        request['status'],
+                        style: TextStyle(
+                          color: getStatusColor(request['status']),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+
+                  // 🔹 Student name with icon
+                  Row(
+                    children: [
+                      const Icon(Icons.person, size: 18, color: Colors.grey),
+                      const SizedBox(width: 6),
+                      Text(request['student']),
+                    ],
+                  ),
+
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -163,3 +189,4 @@ class _CheckRequestState extends State<CheckRequest> {
     );
   }
 }
+
