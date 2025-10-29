@@ -38,28 +38,44 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
+
+        // Style: Use white for selected item (matches AppBar title)
         selectedItemColor: Colors.white,
-        unselectedItemColor: Colors.teal.shade100,
-        backgroundColor: Colors.teal,
+        // Style: Use dark teal for unselected items (from style guide)
+        unselectedItemColor: const Color(0xFF587A7A),
+        // Style: Match AppBar background color
+        backgroundColor: const Color(0xFF95C6C9),
+
+        // Style: Set bold for selected label
         selectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 15,
         ),
+        // Style: Set normal for unselected label
+        unselectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.normal,
+          fontSize: 15,
+        ),
+
         items: const [
           BottomNavigationBarItem(
-            icon: Icon(Icons.meeting_room, color: Colors.white),
+            // FIX: Removed hardcoded color
+            icon: Icon(Icons.meeting_room),
             label: 'Rooms',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.pending_actions, color: Colors.white),
+            // FIX: Removed hardcoded color
+            icon: Icon(Icons.pending_actions),
             label: 'Status',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.history, color: Colors.white),
+            // FIX: Removed hardcoded color
+            icon: Icon(Icons.history),
             label: 'History',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.person, color: Colors.white),
+            // FIX: Removed hardcoded color
+            icon: Icon(Icons.person),
             label: 'Account',
           ),
         ],

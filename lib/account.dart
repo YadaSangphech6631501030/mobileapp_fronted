@@ -55,7 +55,6 @@ class _AccountState extends State<Account> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5), // <-- CHANGED
       // --- BottomNavigationBar REMOVED ---
       body: Column(
         children: [
@@ -63,7 +62,7 @@ class _AccountState extends State<Account> {
           Container(
             width: double.infinity,
             color: const Color(
-              0xFFB2DFDB,
+              0xFF95C6C9,
             ), // <-- CHANGED (was Colors.teal[200])
             // Add SafeArea padding to the top
             padding: EdgeInsets.only(

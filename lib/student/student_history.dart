@@ -65,7 +65,7 @@ class _StudentHistoryState extends State<StudentHistory> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.teal,
+        backgroundColor: const Color(0xFF95C6C9),
         elevation: 0,
         title: const Text(
           'History',
@@ -77,7 +77,6 @@ class _StudentHistoryState extends State<StudentHistory> {
         ),
       ),
       body: Container(
-        color: Colors.teal.shade50,
         child: Padding(
           padding: const EdgeInsets.all(10), // <-- CHANGED
           child: Column(
