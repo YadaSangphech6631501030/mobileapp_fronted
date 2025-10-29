@@ -8,14 +8,8 @@ class LecturerHistory extends StatefulWidget {
 }
 
 class _LecturerHistoryState extends State<LecturerHistory> {
-  final TextEditingController _searchCtrl = TextEditingController();
-  String _searchText = '';
-  String? _filterDateStr; // yyyy-MM-dd
-
   /// Mock data:
-  /// - Approved => ไม่มี note
-  /// - Reject   => มี note
-  final List<Map<String, String>> _historyList = [
+  final List<Map<String, String>> _allHistory = [
     {
       'room': 'Room 1',
       'date': '2025-10-02',
@@ -50,168 +44,111 @@ class _LecturerHistoryState extends State<LecturerHistory> {
     },
   ];
 
-  String _yyyyMMdd(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  List<Map<String, String>> _filteredHistory = [];
+  final TextEditingController _searchController = TextEditingController();
+  String _selectedStatus = 'All'; // 'All', 'Approved', 'Reject'
 
   @override
-  Widget build(BuildContext context) {
-    final filtered = _historyList.where((item) {
-      final okSearch = item['student']!.toLowerCase().contains(
-        _searchText.toLowerCase(),
-      );
-      final okDate = _filterDateStr == null || item['date'] == _filterDateStr;
-      return okSearch && okDate;
-    }).toList();
+  void initState() {
+    super.initState();
+    _filteredHistory = List.from(_allHistory);
+    _searchController.addListener(_applyFilters);
+  }
 
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF95C6C9),
-        elevation: 0,
-        title: const Text(
-          'History',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-            fontSize: 24,
-          ),
+  @override
+  void dispose() {
+    _searchController.removeListener(_applyFilters);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _applyFilters() {
+    final query = _searchController.text.toLowerCase().trim();
+    setState(() {
+      _filteredHistory = _allHistory.where((item) {
+        final matchesSearch =
+            query.isEmpty || item['student']!.toLowerCase().contains(query);
+        final matchesStatus =
+            _selectedStatus == 'All' || item['status'] == _selectedStatus;
+        return matchesSearch && matchesStatus;
+      }).toList();
+    });
+  }
+
+  void _showStatusFilter() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
-      ),
-      body: Container(
-        color: Colors.teal.shade50,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              // Search + Filter
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      onChanged: (v) => setState(() => _searchText = v),
-                      decoration: InputDecoration(
-                        hintText: 'Search by student name',
-                        prefixIcon: const Icon(Icons.search),
-                        filled: true,
-                        fillColor: Colors.white,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Colors.black12),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Colors.black12),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Colors.black45),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Material(
-                    color: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      side: const BorderSide(color: Colors.black12),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: DateTime.now(),
-                          firstDate: DateTime(2024),
-                          lastDate: DateTime(2026),
-                          helpText: 'Select date for filter',
-                        );
-                        if (picked != null) {
-                          setState(() => _filterDateStr = _yyyyMMdd(picked));
-                        }
-                      },
-                      child: const SizedBox(
-                        height: 42,
-                        width: 42,
-                        child: Icon(Icons.filter_alt_rounded),
-                      ),
-                    ),
-                  ),
-                ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
               ),
-
-              const SizedBox(height: 12),
-
-              // List
-              Expanded(
-                child: ListView.builder(
-                  itemCount: filtered.length,
-                  itemBuilder: (context, i) {
-                    final it = filtered[i];
-                    final approved = it['status'] == 'Approved';
-
-                    return Card(
-                      margin: const EdgeInsets.symmetric(vertical: 8),
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              it['room']!,
-                              style: const TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            _line('Date', _prettyDate(it['date']!)),
-                            _line('Time', it['time']!),
-                            Row(
-                              children: [
-                                const Text(
-                                  'Status: ',
-                                  style: TextStyle(fontSize: 12.5),
-                                ),
-                                Text(
-                                  it['status']!,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: approved
-                                        ? Colors.green[700]
-                                        : Colors.red[700],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            _line('Student', it['student']!),
-                            if (!approved && it['note']!.isNotEmpty)
-                              _line('Note', it['note']!),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'Filter by Status',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-            ],
-          ),
+            ),
+            _buildFilterOption('All', Icons.clear_all, null),
+            _buildFilterOption('Approved', Icons.check_circle, Colors.green),
+            _buildFilterOption('Reject', Icons.cancel, Colors.red),
+            const SizedBox(height: 20),
+          ],
         ),
       ),
     );
   }
 
-  // pretty date 'yyyy-MM-dd' -> 'd Mon yyyy' (no extra packages)
+  Widget _buildFilterOption(String title, IconData icon, Color? color) {
+    final isSelected = _selectedStatus == title;
+    final primaryColor = const Color(0xFF587A7A);
+
+    return ListTile(
+      leading: Icon(icon, color: color ?? Colors.grey.shade700),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: isSelected ? primaryColor : Colors.black87,
+        ),
+      ),
+      trailing: isSelected
+          ? Icon(Icons.check, color: primaryColor, size: 20)
+          : null,
+      onTap: () {
+        setState(() {
+          _selectedStatus = title;
+          _applyFilters();
+        });
+        Navigator.pop(context);
+      },
+    );
+  }
+
+  void _clearStatusFilter() {
+    setState(() {
+      _selectedStatus = 'All';
+      _applyFilters();
+    });
+  }
+
+  String _yyyyMMdd(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   String _prettyDate(String yyyyMMdd) {
     try {
       final y = int.parse(yyyyMMdd.substring(0, 4));
@@ -238,13 +175,315 @@ class _LecturerHistoryState extends State<LecturerHistory> {
     }
   }
 
-  Widget _line(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Text(
-        '$label: $value',
-        style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F5F5), // Match style guide
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF95C6C9), // Match style guide
+        elevation: 0,
+        title: const Text(
+          'History',
+          style: TextStyle(
+            color: Colors.white, // Match style guide
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        iconTheme: const IconThemeData(
+          color: Colors.white,
+        ), // Match style guide
       ),
+      body: Column(
+        children: [
+          // --- Search + Filter Bar (Copied & Adapted from StaffHistory) ---
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              8,
+            ), // Padding from StaffHistory
+            // --- FIX: Background should match Scaffold ---
+            // Removed decoration with white background and shadow
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    style: const TextStyle(
+                      fontSize: 15,
+                    ), // Style from StaffHistory
+                    decoration: InputDecoration(
+                      // --- CHANGE: Hint text ---
+                      hintText: 'Search by student name',
+                      hintStyle: TextStyle(
+                        color: Colors.grey.shade500,
+                      ), // Style from StaffHistory
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        color: Color(0xFF587A7A),
+                      ), // Use accent color
+                      filled: true,
+                      fillColor: const Color(0xFFE0F2F1), // Light teal fill
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                      ), // Style from StaffHistory
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          16,
+                        ), // Style from StaffHistory
+                        borderSide: BorderSide.none, // Style from StaffHistory
+                      ),
+                      // Optional: Keep focused border if desired, match StaffHistory style
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF587A7A), // Accent color
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10), // Style from StaffHistory
+                // --- FIX: Filter Button Style ---
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.teal.shade50,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.teal.shade200),
+                  ),
+                  child: IconButton(
+                    onPressed: _showStatusFilter,
+                    icon: const Icon(Icons.filter_list, color: Colors.teal),
+                    tooltip: 'Filter by status',
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Active Filter Chip
+          if (_selectedStatus != 'All')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                0,
+              ), // Adjusted padding
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Chip(
+                  label: Text(_selectedStatus),
+                  avatar: Icon(
+                    _selectedStatus == 'Approved'
+                        ? Icons.check_circle
+                        : Icons.cancel,
+                    size: 16,
+                    color: _selectedStatus == 'Approved'
+                        ? Colors.green.shade700
+                        : Colors.red.shade700,
+                  ),
+                  backgroundColor: _selectedStatus == 'Approved'
+                      ? Colors.green.shade100
+                      : Colors.red.shade100,
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _selectedStatus == 'Approved'
+                        ? Colors.green.shade800
+                        : Colors.red.shade800,
+                  ),
+                  onDeleted: _clearStatusFilter,
+                  deleteIconColor: _selectedStatus == 'Approved'
+                      ? Colors.green.shade700
+                      : Colors.red.shade700,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: BorderSide(
+                      color: _selectedStatus == 'Approved'
+                          ? Colors.green.shade200
+                          : Colors.red.shade200,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          const SizedBox(height: 8), // Consistent spacing
+          // History List
+          Expanded(
+            child: _filteredHistory.isEmpty
+                ? Center(
+                    child: Text(
+                      'No history found.',
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                    ), // Match padding
+                    itemCount: _filteredHistory.length,
+                    itemBuilder: (context, index) {
+                      final item = _filteredHistory[index];
+                      final isApproved = item['status'] == 'Approved';
+
+                      return Card(
+                        margin: const EdgeInsets.only(
+                          bottom: 12,
+                        ), // Match StaffHistory margin
+                        elevation: 2,
+                        color: Colors.white, // Match Style guide
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            12,
+                          ), // Match Style guide
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(
+                            16,
+                          ), // Match StaffHistory padding
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    item['room']!,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16, // Match Style guide
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ), // Match StaffHistory padding
+                                    decoration: BoxDecoration(
+                                      color: isApproved
+                                          ? Colors.green.shade50
+                                          : Colors
+                                                .red
+                                                .shade50, // Match StaffHistory color
+                                      borderRadius: BorderRadius.circular(
+                                        8,
+                                      ), // Match StaffHistory radius
+                                      border: Border.all(
+                                        // Match StaffHistory border
+                                        color: isApproved
+                                            ? Colors.green.shade200
+                                            : Colors.red.shade200,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      item['status']!,
+                                      style: TextStyle(
+                                        // Match StaffHistory style
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: isApproved
+                                            ? Colors.green.shade700
+                                            : Colors.red.shade700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(
+                                height: 12,
+                              ), // Match StaffHistory spacing
+                              _buildInfoRow(
+                                Icons.calendar_today,
+                                'Date',
+                                _prettyDate(item['date']!),
+                              ),
+                              const SizedBox(
+                                height: 6,
+                              ), // Match StaffHistory spacing
+                              _buildInfoRow(
+                                Icons.access_time,
+                                'Time',
+                                item['time']!,
+                              ),
+                              const SizedBox(
+                                height: 6,
+                              ), // Match StaffHistory spacing
+                              _buildInfoRow(
+                                Icons.person_outline,
+                                'Student',
+                                item['student']!,
+                              ),
+                              if (!isApproved && item['note']!.isNotEmpty) ...[
+                                const SizedBox(
+                                  height: 6,
+                                ), // Match StaffHistory spacing
+                                _buildInfoRow(
+                                  Icons.notes,
+                                  'Note',
+                                  item['note']!,
+                                  isNote: true,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Use the styled _buildInfoRow from StaffHistory
+  Widget _buildInfoRow(
+    IconData icon,
+    String label,
+    String value, {
+    bool isNote = false,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: Color(0xFF587A7A)), // Use accent color
+        const SizedBox(width: 10), // Match StaffHistory spacing
+        Expanded(
+          child: RichText(
+            text: TextSpan(
+              style: const TextStyle(
+                color: Colors.black87,
+                fontSize: 14,
+              ), // Match Style guide
+              children: [
+                TextSpan(
+                  text: '$label: ',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                  ), // Match StaffHistory weight
+                ),
+                TextSpan(
+                  text: value,
+                  style: TextStyle(
+                    // Match StaffHistory style
+                    fontWeight: isNote ? FontWeight.w500 : FontWeight.normal,
+                    fontStyle: isNote ? FontStyle.italic : FontStyle.normal,
+                    color: isNote ? Colors.grey.shade700 : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
