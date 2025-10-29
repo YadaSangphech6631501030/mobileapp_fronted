@@ -1,9 +1,3 @@
-// Use ListView for generate List of student request
-// Each ListView contain request detail and Aprrove and Reject button
-// If lecturer Reject request system will alert dialog that lecturer have to input reason why they reject request
-// If lecturer Approve update request status
-// Request detail must contain Room name, time slot, status and student name
-
 // lib/staff/check_request.dart
 import 'package:flutter/material.dart';
 
@@ -15,6 +9,7 @@ class CheckRequest extends StatefulWidget {
 }
 
 class _CheckRequestState extends State<CheckRequest> {
+  
   List<Map<String, dynamic>> requests = [
     {
       'room': 'Room 101',
@@ -36,15 +31,16 @@ class _CheckRequestState extends State<CheckRequest> {
     },
   ];
 
+  // ฟังก์ชันสำหรับอนุมัติคำขอ
   void approveRequest(int index) {
     setState(() {
       requests[index]['status'] = 'Approved';
     });
   }
 
+  
   void rejectRequest(int index) {
     TextEditingController reasonController = TextEditingController();
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -76,6 +72,7 @@ class _CheckRequestState extends State<CheckRequest> {
     );
   }
 
+  // กำหนดสีตามสถานะ
   Color getStatusColor(String status) {
     switch (status) {
       case 'Approved':
@@ -87,19 +84,40 @@ class _CheckRequestState extends State<CheckRequest> {
     }
   }
 
+  // กำหนดไอคอนตามสถานะ
+  IconData getStatusIcon(String status) {
+    switch (status) {
+      case 'Approved':
+        return Icons.check_circle;
+      case 'Rejected':
+        return Icons.cancel;
+      default:
+        return Icons.hourglass_bottom;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
-        title: const Text('Booking request lists'),
-        backgroundColor: Colors.teal,
+        title: const Text(
+        'Booking request lists',
+        style: TextStyle(color: Colors.white), 
+      ),
+        backgroundColor: const Color(0xFF95C6C9),
+        foregroundColor: Colors.white, // เพิ่ม foregroundColor เพื่อให้ปุ่มย้อนกลับ (ถ้ามี) เป็นสีขาว
       ),
       body: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: requests.length,
         itemBuilder: (context, index) {
           final request = requests[index];
+          // ตรวจสอบสถานะว่า 'Pending' หรือไม่ เพื่อให้ปุ่มใช้งานได้
+          final isPending = request['status'] == 'Pending';
+
           return Card(
+            color: Colors.white,
             margin: const EdgeInsets.symmetric(vertical: 8),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -107,52 +125,113 @@ class _CheckRequestState extends State<CheckRequest> {
             elevation: 3,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(
+              // ใช้ Row เป็นหลักในการแบ่งสองคอลัมน์
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    request['room'],
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                  // คอลัมน์ที่ 1: รายละเอียด
+                  Expanded(
+                    flex: 3, // กำหนดสัดส่วน 3 ส่วน
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          request['room'],
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            const Icon(Icons.calendar_today,
+                                size: 18, color: Colors.teal),
+                            const SizedBox(width: 6),
+                            const Text(
+                              'Date: ',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            Expanded(child: Text(request['date'])),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              getStatusIcon(request['status']),
+                              size: 18,
+                              color: getStatusColor(request['status']),
+                            ),
+                            const SizedBox(width: 6),
+                            const Text(
+                              'Status: ',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            Text(
+                              request['status'],
+                              style: TextStyle(
+                                color: getStatusColor(request['status']),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(Icons.person,
+                                size: 18, color: Colors.blueGrey),
+                            const SizedBox(width: 6),
+                            const Text(
+                              'By: ',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            Text(request['student']),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text('Date: ${request['date']}'),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Status: ${request['status']}',
-                    style: TextStyle(
-                      color: getStatusColor(request['status']),
-                      fontWeight: FontWeight.w600,
+
+                  // คอลัมน์ที่ 2: ปุ่ม
+                  Expanded(
+                    flex: 1, 
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisAlignment: MainAxisAlignment.center, 
+                      children: [
+                        // ปุ่ม Approve
+                        ElevatedButton(
+                          onPressed: isPending ? () => approveRequest(index) : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.green,
+                            foregroundColor: Colors.white, // ⬅️ เพิ่มตรงนี้: สีตัวอักษรเป็นสีขาว
+                            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8), 
+                            minimumSize: Size(0, 35), 
+                          ),
+                          child: const Text(
+                            'Approve',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        // ปุ่ม Reject
+                        ElevatedButton(
+                          onPressed: isPending ? () => rejectRequest(index) : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white, // ⬅️ เพิ่มตรงนี้: สีตัวอักษรเป็นสีขาว
+                            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8), 
+                            minimumSize: Size(0, 35), 
+                          ),
+                          child: const Text(
+                            'Reject',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('By: ${request['student']}'),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      ElevatedButton(
-                        onPressed: request['status'] == 'Pending'
-                            ? () => approveRequest(index)
-                            : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                        ),
-                        child: const Text('Approve'),
-                      ),
-                      const SizedBox(width: 12),
-                      ElevatedButton(
-                        onPressed: request['status'] == 'Pending'
-                            ? () => rejectRequest(index)
-                            : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                        ),
-                        child: const Text('Reject'),
-                      ),
-                    ],
                   ),
                 ],
               ),
