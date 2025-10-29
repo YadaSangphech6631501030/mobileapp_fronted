@@ -74,7 +74,7 @@ class _AccountState extends State<Account> {
             child: const Text(
               'Account',
               style: TextStyle(
-                fontSize: 20,
+                fontSize: 24,
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
               ),

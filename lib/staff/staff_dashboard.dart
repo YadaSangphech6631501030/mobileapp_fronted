@@ -162,7 +162,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
             fontFamily: 'Roboto',
           ),
         ),
-        backgroundColor: Colors.teal,
+        backgroundColor: const Color(0xFF95C6C9),
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),

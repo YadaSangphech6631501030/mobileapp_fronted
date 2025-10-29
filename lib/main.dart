@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:mobileapp_project/student/student_main_navigation.dart';
+import 'package:mobileapp_project/login.dart';
 
 void main() {
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: StudentMainNavigation(),
-    ),
-  );
+  runApp(MaterialApp(debugShowCheckedModeBanner: false, home: Login()));
 }

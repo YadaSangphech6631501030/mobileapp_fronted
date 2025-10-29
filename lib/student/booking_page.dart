@@ -1,5 +1,3 @@
-// lib/booking_page.dart
-
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -80,7 +78,7 @@ class _BookingPageState extends State<BookingPage> {
             fontWeight: FontWeight.bold,
           ), // <-- CHANGED
         ),
-        backgroundColor: Colors.teal,
+        backgroundColor: Color(0xFF95C6C9),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),

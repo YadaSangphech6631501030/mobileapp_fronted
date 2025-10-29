@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'dart:io'; // For SocketException
+import 'dart:async'; // For TimeoutException
 import 'package:flutter/foundation.dart'; // For kDebugMode
 
 class Register extends StatefulWidget {
@@ -20,14 +22,24 @@ class _RegisterState extends State<Register> {
 
   bool isLoading = false;
 
-  // --- IMPORTANT ---
-  // Replace this with your actual API server address.
-  // - If using Android Emulator with a local server: 'http://10.0.2.2:PORT'
-  // - If using iOS Simulator with a local server: 'http://localhost:PORT'
-  // - If using a deployed server: 'http://your-api-domain.com'
-  // Make sure your Node.js server is running and accessible.
-  // The path '/register' corresponds to your register function.
-  final String _apiUrl = "http://10.0.2.2:3000/register";
+  // --- Style Fix: Use dynamic _baseUrl like login.dart ---
+  String _baseUrl = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _setBaseUrl();
+  }
+
+  // --- Style Fix: Added _setBaseUrl, copied from login.dart ---
+  void _setBaseUrl() {
+    // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
+    const String hostIp = '192.168.1.103'; // <-- Your IP
+    _baseUrl = 'http://$hostIp:3000/api';
+    if (kDebugMode) {
+      debugPrint('API Base URL set to: $_baseUrl');
+    }
+  }
 
   @override
   void dispose() {
@@ -57,21 +69,32 @@ class _RegisterState extends State<Register> {
 
     setState(() => isLoading = true);
 
+    // --- URL Fix: Build URL from _baseUrl ---
+    // This now correctly points to: http://192.168.1.103:3000/api/auth/register
+    final String apiUrl = "$_baseUrl/auth/register";
+
     try {
       // 2. Prepare the data to send
-      // The backend handles hashing, Flutter sends the raw password.
       final body = jsonEncode({
-        'username': usernameController.text,
-        'email': emailController.text,
-        'password': passwordController.text,
-        'confirmPassword': confirmPasswordController.text,
+        'username': usernameController.text.trim(),
+        'email': emailController.text.trim(),
+        'password': passwordController.text.trim(),
+        'confirmPassword': confirmPasswordController.text.trim(),
+        'role': 'student', // Default role on registration
       });
+
+      // --- Style Fix: Added debug logging like login.dart ---
+      if (kDebugMode) {
+        debugPrint('Register: POST $apiUrl');
+        debugPrint('Register: request body: $body');
+      }
 
       // 3. Send the POST request to the API
       final response = await http
           .post(
-            Uri.parse(_apiUrl),
-            headers: {'Content-Type': 'application/json'},
+            // --- URL Fix: Use the new apiUrl variable ---
+            Uri.parse(apiUrl),
+            headers: {'Content-Type': 'application/json; charset=UTF-8'},
             body: body,
           )
           .timeout(const Duration(seconds: 10)); // 10-second timeout
@@ -81,25 +104,38 @@ class _RegisterState extends State<Register> {
 
       if (response.statusCode == 201) {
         // SUCCESS (Created)
-        _showSnackBar("Register successful!");
+        _showSnackBar("Register successful! Please log in.");
         if (mounted) {
           Navigator.pop(context); // Bring user back to login page
         }
       } else {
         // ERROR (400, 409, 500, etc.)
+        // --- Style Fix: Added debug logging like login.dart ---
+        if (kDebugMode) {
+          debugPrint('Register: server responded ${response.statusCode}');
+          debugPrint('Register: response body: ${response.body}');
+        }
         // Show the error message from the API
         String errorMessage = responseBody['error'] ?? 'Registration failed.';
         _showSnackBar(errorMessage, isError: true);
       }
+      // --- Style Fix: Added specific exceptions like login.dart ---
+    } on TimeoutException catch (_) {
+      _showSnackBar(
+        'Connection timed out. Check if the backend is running.',
+        isError: true,
+      );
+    } on SocketException catch (_) {
+      _showSnackBar(
+        'Cannot connect to server. Check your Wi-Fi and IP address.',
+        isError: true,
+      );
     } catch (e) {
       // 5. Handle network or other exceptions
       if (kDebugMode) {
         print("Registration Error: $e");
       }
-      _showSnackBar(
-        'Failed to connect to the server. Please check your connection.',
-        isError: true,
-      );
+      _showSnackBar('An unexpected error occurred: $e', isError: true);
     } finally {
       // 6. Stop the loading indicator
       if (mounted) {

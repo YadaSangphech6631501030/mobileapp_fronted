@@ -36,7 +36,7 @@ class _LoginState extends State<Login> {
   // --- Set backend IP ---
   void _setBaseUrl() {
     // ✅ You requested to use your computer's Wi-Fi IP
-    const String hostIp = '172.20.10.3';
+    const String hostIp = '192.168.1.103';
     _baseUrl = 'http://$hostIp:3000/api';
     debugPrint('API Base URL set to: $_baseUrl');
   }

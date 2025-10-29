@@ -65,14 +65,14 @@ class _LecturerHistoryState extends State<LecturerHistory> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.teal,
+        backgroundColor: const Color(0xFF95C6C9),
         elevation: 0,
         title: const Text(
           'History',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.white,
-            fontSize: 22,
+            fontSize: 24,
           ),
         ),
       ),

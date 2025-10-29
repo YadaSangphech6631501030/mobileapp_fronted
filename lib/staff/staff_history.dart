@@ -152,17 +152,16 @@ class _StaffHistoryState extends State<StaffHistory> {
     return Scaffold(
       backgroundColor: Colors.teal.shade50,
       appBar: AppBar(
-        backgroundColor: Colors.teal,
+        backgroundColor: const Color(0xFF95C6C9),
         elevation: 0,
         title: const Text(
           'History',
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
-            fontSize: 22,
+            fontSize: 24,
           ),
         ),
-        centerTitle: true,
       ),
       body: Column(
         children: [
