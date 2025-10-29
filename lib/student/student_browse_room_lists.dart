@@ -1,33 +1,31 @@
-// lib/student_browse_room_lists.dart
+// lib/student/student_browse_room_lists.dart
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http; // For API calls
 import 'dart:io'; // For SocketException
+// --- FIX 1: Moved dart:convert import to the top ---
+import 'dart:convert';
 
 import 'booking_page.dart'; // Your booking page
-import '../models/room_model.dart'; // The new room model
+// Ensure this import points correctly to your Room model
+import '../models/room_model.dart';
 
 class StudentBrowseRoomLists extends StatefulWidget {
-  // --- FIX: Add userId to accept it from the parent ---
   final int userId;
 
-  const StudentBrowseRoomLists({
-    super.key,
-    required this.userId, // Make it required
-  });
+  const StudentBrowseRoomLists({super.key, required this.userId});
 
   @override
   State<StudentBrowseRoomLists> createState() => _StudentBrowseRoomListsState();
 }
 
 class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
-  String searchQuery = '';
-  String? statusFilter;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _statusFilter; // null means 'All', 'Available', 'Disable'
 
-  // API connection
   late final String _baseUrl;
 
-  // State variables for managing data, loading, and errors
   List<Room> _allRooms = [];
   bool _isLoading = true;
   String? _errorMessage;
@@ -36,18 +34,27 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   void initState() {
     super.initState();
     _setBaseUrl();
-    _fetchRooms(); // Fetch rooms when the widget is first created
+    _fetchRooms();
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _setBaseUrl() {
-    // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
     const String hostIp = '192.168.1.103'; // <-- Your IP
     _baseUrl = 'http://$hostIp:3000/api';
   }
 
   Future<void> _fetchRooms() async {
     try {
-      // Set state to loading
       setState(() {
         _isLoading = true;
         _errorMessage = null;
@@ -56,14 +63,13 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
       final response = await http.get(Uri.parse('$_baseUrl/rooms'));
 
       if (response.statusCode == 200) {
-        // If server returns OK, parse the JSON
+        // Use the roomFromJson helper from the MODELS file
         final List<Room> loadedRooms = roomFromJson(response.body);
         setState(() {
           _allRooms = loadedRooms;
           _isLoading = false;
         });
       } else {
-        // If server returns an error
         setState(() {
           _errorMessage =
               'Failed to load rooms (Status Code: ${response.statusCode})';
@@ -71,30 +77,129 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
         });
       }
     } on SocketException {
-      // Handle network errors (e.g., wrong IP, server not running)
       setState(() {
         _errorMessage =
             'Network error. Please check your connection and the IP address.';
         _isLoading = false;
       });
     } catch (e) {
-      // Handle any other errors
-      setState(() {
-        _errorMessage = 'An unexpected error occurred: $e';
-        _isLoading = false;
-      });
+      // Catch FormatException specifically if JSON parsing fails
+      if (e is FormatException) {
+        setState(() {
+          _errorMessage =
+              'Failed to parse server response. Check server data format.';
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _errorMessage = 'An unexpected error occurred: $e';
+          _isLoading = false;
+        });
+      }
     }
   }
 
-  // Helper method to build the main body content
+  List<Room> _getFilteredRooms() {
+    return _allRooms.where((room) {
+      final matchesSearch =
+          _searchQuery.isEmpty ||
+          room.roomName.toLowerCase().contains(_searchQuery.toLowerCase());
+      final matchesStatus =
+          _statusFilter == null || room.status == _statusFilter;
+      return matchesSearch && matchesStatus;
+    }).toList();
+  }
+
+  void _showStatusFilter() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'Filter by Status',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
+            _buildFilterOption('All', Icons.clear_all, null, null),
+            _buildFilterOption(
+              'Available',
+              Icons.check_circle,
+              Colors.green,
+              'Available',
+            ),
+            _buildFilterOption(
+              'Disable',
+              Icons.cancel,
+              Colors.red,
+              'Disable',
+            ), // Corrected value
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterOption(
+    String title,
+    IconData icon,
+    Color? color,
+    String? value,
+  ) {
+    final isSelected = _statusFilter == value;
+    const primaryColor = Color(0xFF587A7A);
+
+    return ListTile(
+      leading: Icon(icon, color: color ?? Colors.grey.shade700),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: isSelected ? primaryColor : Colors.black87,
+        ),
+      ),
+      trailing: isSelected
+          ? Icon(Icons.check, color: primaryColor, size: 20)
+          : null,
+      onTap: () {
+        setState(() {
+          _statusFilter = value;
+        });
+        Navigator.pop(context);
+      },
+    );
+  }
+
+  void _clearStatusFilter() {
+    setState(() {
+      _statusFilter = null;
+    });
+  }
+
   Widget _buildBody() {
     if (_isLoading) {
-      // Show loading spinner
       return const Center(child: CircularProgressIndicator());
     }
 
     if (_errorMessage != null) {
-      // Show error message
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -108,7 +213,7 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
               ),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: _fetchRooms, // Add a retry button
+                onPressed: _fetchRooms,
                 child: const Text('Try Again'),
               ),
             ],
@@ -117,20 +222,9 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
       );
     }
 
-    // --- Data is loaded, apply filters ---
-    final filteredRooms = _allRooms.where((room) {
-      // Use the model's properties
-      final matchesSearch = room.roomName.toLowerCase().contains(
-        searchQuery.toLowerCase(),
-      );
-      final matchesStatus = statusFilter == null
-          ? true
-          : room.status == statusFilter;
-      return matchesSearch && matchesStatus;
-    }).toList();
+    final filteredRooms = _getFilteredRooms();
 
     if (filteredRooms.isEmpty) {
-      // Show "No rooms" message
       return const Center(
         child: Text(
           'No rooms found.',
@@ -139,14 +233,12 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
       );
     }
 
-    // --- Show the list ---
     return ListView.builder(
       itemCount: filteredRooms.length,
       itemBuilder: (context, index) {
-        final room = filteredRooms[index];
-        // Check status from the API data
+        final room =
+            filteredRooms[index]; // This 'room' is now correctly from models/room_model.dart
         final isAvailable = room.status == 'Available';
-        // Check if description exists
         final hasDescription =
             room.roomDescription != null && room.roomDescription!.isNotEmpty;
 
@@ -158,68 +250,58 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: ListTile(
-            // Use isThreeLine to give more space for the subtitle
             isThreeLine: hasDescription,
             title: Text(
-              room.roomName, // Use model property
+              room.roomName,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
-
-            // Use a Column to show both description and status
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Only show the description if it exists
                 if (hasDescription)
                   Padding(
                     padding: const EdgeInsets.only(top: 4.0, bottom: 4.0),
                     child: Text(
-                      room.roomDescription!, // The "caption"
+                      room.roomDescription!,
                       style: const TextStyle(
-                        fontSize: 14, // <-- CHANGED
+                        fontSize: 14,
                         color: Colors.black54,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-
-                // The Status
                 Text(
-                  'Status: ${room.status}', // Use model property
+                  'Status: ${room.status}',
                   style: TextStyle(
                     color: isAvailable ? Colors.green : Colors.redAccent,
                     fontWeight: FontWeight.w500,
-                    fontSize: 14, // <-- CHANGED
+                    fontSize: 14,
                   ),
                 ),
               ],
             ),
-
-            // Wrap the button in a Column to center it
             trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center, // This centers it
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isAvailable
-                        ? const Color(0xFF587A7A) // <-- CHANGED
+                        ? const Color(0xFF587A7A)
                         : Colors.grey,
                   ),
+                  // The error occurred here because 'room' was the wrong type
                   onPressed: isAvailable
-                      ? () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              // --- FIX: Pass the userId to the BookingPage ---
-                              builder: (_) => BookingPage(
-                                room: room,
-                                userId: widget.userId, // Pass the ID here
-                              ),
-                            ),
-                          );
-                        }
-                      : null, // Button is disabled if not available
+                      ? () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => BookingPage(
+                              room: room,
+                              userId: widget.userId,
+                            ), // This should now work
+                          ),
+                        )
+                      : null,
                   child: const Text(
                     'Book',
                     style: TextStyle(color: Colors.white),
@@ -236,79 +318,115 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5), // Standard BG
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         title: const Text(
           'Browse Room Lists',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF95C6C9), // Standard AppBar
+        backgroundColor: const Color(0xFF95C6C9),
+        automaticallyImplyLeading: false,
       ),
       body: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
           children: [
-            // Search Bar + Filter
+            // Search + Filter Bar
             Row(
               children: [
                 Expanded(
                   child: TextField(
+                    controller: _searchController,
+                    style: const TextStyle(fontSize: 15),
                     decoration: InputDecoration(
                       hintText: 'Search room',
-                      prefixIcon: const Icon(Icons.search),
+                      hintStyle: TextStyle(color: Colors.grey.shade500),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        color: Color(0xFF587A7A),
+                      ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: const Color(0xFFE0F2F1),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF587A7A),
+                          width: 1.5,
+                        ),
                       ),
                     ),
-                    onChanged: (value) {
-                      setState(() => searchQuery = value);
-                    },
                   ),
                 ),
-                const SizedBox(width: 8),
-                PopupMenuButton<String>(
-                  color: Colors.white,
-                  icon: const Icon(Icons.filter_alt, color: Colors.grey),
-                  onSelected: (value) {
-                    setState(() {
-                      statusFilter = value == 'Show All' ? null : value;
-                    });
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'Available', // API value
-                      child: Text(
-                        'Available',
-                        style: TextStyle(color: Colors.green),
-                      ),
+                const SizedBox(width: 10),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.teal.shade50,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.teal.shade200),
+                  ),
+                  child: IconButton(
+                    onPressed: _showStatusFilter,
+                    icon: const Icon(
+                      Icons.filter_list,
+                      color: Color(0xFF587A7A),
                     ),
-                    const PopupMenuItem(
-                      value: 'Disable', // API value
-                      child: Text(
-                        'Disabled', // UI display text
-                        style: TextStyle(color: Colors.red),
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'Show All',
-                      child: Text(
-                        'Show All',
-                        style: TextStyle(color: Colors.black),
-                      ),
-                    ),
-                  ],
+                    tooltip: 'Filter by status',
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
 
-            // Room List (now built by a separate method)
+            // Active Status Filter Chip
+            if (_statusFilter != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8.0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Chip(
+                    label: Text(_statusFilter!),
+                    avatar: Icon(
+                      _statusFilter == 'Available'
+                          ? Icons.check_circle
+                          : Icons.cancel,
+                      size: 16,
+                      color: _statusFilter == 'Available'
+                          ? Colors.green.shade700
+                          : Colors.red.shade700,
+                    ),
+                    backgroundColor: _statusFilter == 'Available'
+                        ? Colors.green.shade100
+                        : Colors.red.shade100,
+                    labelStyle: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: _statusFilter == 'Available'
+                          ? Colors.green.shade800
+                          : Colors.red.shade800,
+                    ),
+                    onDeleted: _clearStatusFilter,
+                    deleteIconColor: _statusFilter == 'Available'
+                        ? Colors.green.shade700
+                        : Colors.red.shade700,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: _statusFilter == 'Available'
+                            ? Colors.green.shade200
+                            : Colors.red.shade200,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+            const SizedBox(height: 8),
+
+            // Room List
             Expanded(child: _buildBody()),
           ],
         ),
@@ -316,3 +434,6 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
     );
   }
 }
+
+// --- FIX 2: DELETED the duplicate Room class and helper functions ---
+// (Make sure roomFromJson is correctly imported or defined in models/room_model.dart)
