@@ -88,6 +88,17 @@ class _CheckRequestState extends State<CheckRequest> {
     }
   }
 
+  IconData getStatusIcon(String status) {
+    switch (status) {
+      case 'Approved':
+        return Icons.check_circle;
+      case 'Rejected':
+        return Icons.cancel;
+      default:
+        return Icons.hourglass_bottom;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -120,21 +131,33 @@ class _CheckRequestState extends State<CheckRequest> {
                   ),
                   const SizedBox(height: 8),
 
-                  // 🔹 Date with icon
+                  // 🔹 Date with icon and label
                   Row(
                     children: [
-                      const Icon(Icons.calendar_today, size: 18, color: Colors.grey),
+                      const Icon(Icons.calendar_today, size: 18, color: Colors.teal),
                       const SizedBox(width: 6),
-                      Text(request['date']),
+                      Text(
+                        'Date: ',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Expanded(child: Text(request['date'])),
                     ],
                   ),
                   const SizedBox(height: 4),
 
-                  // 🔹 Status with icon
+                  // 🔹 Status with icon and label
                   Row(
                     children: [
-                      const Icon(Icons.info, size: 18, color: Colors.grey),
+                      Icon(
+                        getStatusIcon(request['status']),
+                        size: 18,
+                        color: getStatusColor(request['status']),
+                      ),
                       const SizedBox(width: 6),
+                      Text(
+                        'Status: ',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       Text(
                         request['status'],
                         style: TextStyle(
@@ -146,11 +169,15 @@ class _CheckRequestState extends State<CheckRequest> {
                   ),
                   const SizedBox(height: 4),
 
-                  // 🔹 Student name with icon
+                  // 🔹 Student name with icon and label
                   Row(
                     children: [
-                      const Icon(Icons.person, size: 18, color: Colors.grey),
+                      const Icon(Icons.person, size: 18, color: Colors.blueGrey),
                       const SizedBox(width: 6),
+                      const Text(
+                        'By: ',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       Text(request['student']),
                     ],
                   ),
