@@ -73,10 +73,8 @@ class _CheckRequestState extends State<CheckRequest> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: Colors.grey), // Muted cancel text
-            ),
+            // Style: Muted cancel text
+            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -107,36 +105,20 @@ class _CheckRequestState extends State<CheckRequest> {
     );
   }
 
-  // Helper widget for showing status with correct colors
-  Widget _buildStatus(String status) {
-    Color color;
+  // Style: Renamed to _getStatusColor and colors matched to style guide
+  Color _getStatusColor(String status) {
     switch (status) {
       case 'Approved':
-        color = Colors.green; // Style: Green for success
-        break;
+        return Colors.green; // Style: Green for success
       case 'Rejected':
-        color = Colors.redAccent; // Style: Red for error/rejection
-        break;
+        return Colors.redAccent; // Style: Red for error/rejection
       default: // Pending
-        color = Colors.orange.shade700; // A distinct "pending" color
+        return Colors.orange.shade700; // A distinct "pending" color
     }
-    return Text(
-      'Status: $status',
-      style: TextStyle(
-        fontSize: 14, // Style: Match subtitle font size
-        color: color,
-        fontWeight: FontWeight.w500,
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Filter for pending requests to decide on empty state
-    final pendingRequests = _requests
-        .where((r) => r['status'] == 'Pending')
-        .toList();
-
     return Scaffold(
       // Style: Main background color
       backgroundColor: const Color(0xFFF5F5F5),
@@ -148,118 +130,135 @@ class _CheckRequestState extends State<CheckRequest> {
           'Check Requests',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        // Optional: Add back button color if needed
+        // Style: AppBar icon color
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(10.0), // Style: Main padding
-        child: _requests.isEmpty
-            ? const Center(
-                // Style: Empty state text
-                child: Text(
-                  'No requests found.',
-                  style: TextStyle(fontSize: 16, color: Colors.grey),
-                ),
-              )
-            : ListView.builder(
-                itemCount: _requests.length,
-                itemBuilder: (context, index) {
-                  final request = _requests[index];
-                  final status = request['status'] as String;
-                  final isPending = status == 'Pending';
+      body: _requests.isEmpty
+          ? const Center(
+              // Style: Empty state text
+              child: Text(
+                'No requests found.',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            )
+          : ListView.builder(
+              // Style: Main padding
+              padding: const EdgeInsets.all(10),
+              // FIX: Use _requests.length
+              itemCount: _requests.length,
+              itemBuilder: (context, index) {
+                // FIX: Use _requests[index]
+                final request = _requests[index];
+                final status = request['status'] as String;
+                final isPending = status == 'Pending';
 
-                  return Card(
-                    // Style: Card properties
-                    margin: const EdgeInsets.symmetric(vertical: 6),
-                    elevation: 3,
-                    color: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Request Details
-                          Text(
-                            request['room'], // Room Name
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16, // Style: Title size
-                            ),
+                return Card(
+                  // Style: Card properties
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  elevation: 3,
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Padding(
+                    // Style: Internal card padding
+                    padding: const EdgeInsets.all(12.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          request['room'],
+                          style: const TextStyle(
+                            // Style: Title size
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Student: ${request['student']}',
-                            style: const TextStyle(
-                              fontSize: 14, // Style: Subtitle size
-                              color: Colors.black54,
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Student: ${request['student']}',
+                          // Style: Subtitle size
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Colors.black54,
                           ),
-                          Text(
-                            'Time: ${request['date']}',
-                            style: const TextStyle(
-                              fontSize: 14, // Style: Subtitle size
-                              color: Colors.black54,
-                            ),
+                        ),
+                        Text(
+                          'Time: ${request['date']}',
+                          // Style: Subtitle size
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Colors.black54,
                           ),
-                          const SizedBox(height: 4),
-                          _buildStatus(status), // Use helper for status
-                          // Show reason if rejected
-                          if (status == 'Rejected' && request['reason'] != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4.0),
-                              child: Text(
-                                'Reason: ${request['reason']}',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.red.shade700,
-                                  fontStyle: FontStyle.italic,
-                                ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Status: $status',
+                          style: TextStyle(
+                            // Style: Subtitle size
+                            fontSize: 14,
+                            color: _getStatusColor(status),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+
+                        // Style: Added 'Reason' display if rejected
+                        if (status == 'Rejected' && request['reason'] != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4.0),
+                            child: Text(
+                              'Reason: ${request['reason']}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.red.shade700,
+                                fontStyle: FontStyle.italic,
                               ),
                             ),
+                          ),
 
-                          // Show buttons only if pending
-                          if (isPending) const Divider(height: 20),
-                          if (isPending)
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                // Reject Button (TextButton for less emphasis)
-                                TextButton(
-                                  onPressed: () => _rejectRequest(index),
-                                  child: const Text(
-                                    'Reject',
-                                    style: TextStyle(
-                                      color: Colors.redAccent,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
+                        // Style: Only show buttons if pending
+                        if (isPending) const Divider(height: 20),
+                        if (isPending)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              // Reject Button
+                              ElevatedButton(
+                                // FIX: Call _rejectRequest
+                                onPressed: () => _rejectRequest(index),
+                                // Style: Destructive action color
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.redAccent,
                                 ),
-                                const SizedBox(width: 8),
-                                // Approve Button
-                                ElevatedButton(
-                                  // Style: Primary button color
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF587A7A),
-                                  ),
-                                  onPressed: () => _approveRequest(index),
-                                  child: const Text(
-                                    'Approve',
-                                    // Style: White text
-                                    style: TextStyle(color: Colors.white),
-                                  ),
+                                child: const Text(
+                                  'Reject',
+                                  // Style: White text
+                                  style: TextStyle(color: Colors.white),
                                 ),
-                              ],
-                            ),
-                        ],
-                      ),
+                              ),
+                              const SizedBox(width: 8),
+                              // Approve Button
+                              ElevatedButton(
+                                // FIX: Call _approveRequest
+                                onPressed: () => _approveRequest(index),
+                                // Style: Primary button color
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF587A7A),
+                                ),
+                                child: const Text(
+                                  'Approve',
+                                  // Style: White text
+                                  style: TextStyle(color: Colors.white),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
                     ),
-                  );
-                },
-              ),
-      ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }
