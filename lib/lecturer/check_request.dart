@@ -102,9 +102,10 @@ class _CheckRequestState extends State<CheckRequest> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFE0F7FA), // สีฟ้าอ่อนเหมือนในรูป
       appBar: AppBar(
         title: const Text('Booking request lists'),
-        backgroundColor: Colors.teal,
+        backgroundColor: const Color(0xFF80DEEA), // AppBar สีฟ้า
       ),
       body: ListView.builder(
         padding: const EdgeInsets.all(16),
@@ -112,6 +113,7 @@ class _CheckRequestState extends State<CheckRequest> {
         itemBuilder: (context, index) {
           final request = requests[index];
           return Card(
+            color: Colors.white,
             margin: const EdgeInsets.symmetric(vertical: 8),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -130,22 +132,18 @@ class _CheckRequestState extends State<CheckRequest> {
                     ),
                   ),
                   const SizedBox(height: 8),
-
-                  // 🔹 Date with icon and label
                   Row(
                     children: [
                       const Icon(Icons.calendar_today, size: 18, color: Colors.teal),
                       const SizedBox(width: 6),
-                      Text(
+                      const Text(
                         'Date: ',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                       Expanded(child: Text(request['date'])),
                     ],
                   ),
                   const SizedBox(height: 4),
-
-                  // 🔹 Status with icon and label
                   Row(
                     children: [
                       Icon(
@@ -154,9 +152,9 @@ class _CheckRequestState extends State<CheckRequest> {
                         color: getStatusColor(request['status']),
                       ),
                       const SizedBox(width: 6),
-                      Text(
+                      const Text(
                         'Status: ',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         request['status'],
@@ -168,8 +166,6 @@ class _CheckRequestState extends State<CheckRequest> {
                     ],
                   ),
                   const SizedBox(height: 4),
-
-                  // 🔹 Student name with icon and label
                   Row(
                     children: [
                       const Icon(Icons.person, size: 18, color: Colors.blueGrey),
@@ -181,10 +177,10 @@ class _CheckRequestState extends State<CheckRequest> {
                       Text(request['student']),
                     ],
                   ),
-
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // ปุ่มแนวตั้ง
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ElevatedButton(
                         onPressed: request['status'] == 'Pending'
@@ -195,7 +191,7 @@ class _CheckRequestState extends State<CheckRequest> {
                         ),
                         child: const Text('Approve'),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(height: 8),
                       ElevatedButton(
                         onPressed: request['status'] == 'Pending'
                             ? () => rejectRequest(index)
