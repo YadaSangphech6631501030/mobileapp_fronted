@@ -36,10 +36,8 @@ class _LoginState extends State<Login> {
 
   // --- Set backend IP ---
   void _setBaseUrl() {
-    // ✅ You requested to use your computer's Wi-Fi IP
-    const String hostIp = '192.168.1.103';
+    String? hostIp = dotenv.env['HOST_IP'];
     _baseUrl = 'http://$hostIp:3000/api';
-    debugPrint('API Base URL set to: $_baseUrl');
   }
 
   Future<void> login() async {
@@ -177,7 +175,7 @@ class _LoginState extends State<Login> {
                     children: [
                       _buildInputField(
                         controller: usernameController,
-                        label: "Username",
+                        label: "Username or Email",
                         icon: Icons.person_outline,
                         validator: (value) => value!.isEmpty
                             ? "Please enter your username"
