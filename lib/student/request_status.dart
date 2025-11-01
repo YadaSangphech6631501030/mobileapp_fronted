@@ -21,6 +21,11 @@ class RequestStatus extends StatefulWidget {
 class _RequestStatusState extends State<RequestStatus> {
   late final String _baseUrl;
 
+  // --- ADD THIS TOGGLE ---
+  // Set to true to use mock data.
+  // Set to false to use the live API.
+  final bool _useMockData = true;
+
   // State variables for managing data, loading, and errors
   List<Booking> _allBookings = [];
   bool _isLoading = true;
@@ -46,13 +51,69 @@ class _RequestStatusState extends State<RequestStatus> {
         _errorMessage = null;
       });
 
-      // Build the URL with query parameters for userId and role
-      // --- THIS IS THE FIX ---
-      // --- TO THIS LINE ---
+      // --- MOCK DATA SECTION ---
+      if (_useMockData) {
+        // Simulate a 1-second network delay
+        await Future.delayed(const Duration(seconds: 1));
+
+        // This is a mock JSON string. It mimics what your API would return.
+        const String mockJsonResponse = '''
+        [
+          {
+            "history_id": 101,
+            "room_name": "Meeting Room A",
+            "booking_date": "2025-11-05",
+            "time_period": "09:00 - 10:00",
+            "status": "Pending",
+            "user_name": "Test User",
+            "reason": "Team Sync"
+          },
+          {
+            "history_id": 102,
+            "room_name": "Conference Room B",
+            "booking_date": "2025-11-06",
+            "time_period": "10:00 - 11:00",
+            "status": "Approved",
+            "user_name": "Test User",
+            "reason": "Client Call"
+          },
+          {
+            "history_id": 103,
+            "room_name": "Focus Booth 3",
+            "booking_date": "2025-11-05",
+            "time_period": "14:00 - 15:00",
+            "status": "Pending",
+            "user_name": "Test User",
+            "reason": "Deep Work"
+          },
+          {
+            "history_id": 104,
+            "room_name": "Meeting Room A",
+            "booking_date": "2025-11-07",
+            "time_period": "11:00 - 12:00",
+            "status": "Rejected",
+            "user_name": "Test User",
+            "reason": "Overbooked"
+          }
+        ]
+        ''';
+
+        // Parse the mock JSON using your existing model
+        final List<Booking> loadedBookings = bookingFromJson(mockJsonResponse);
+        setState(() {
+          _allBookings = loadedBookings;
+          _isLoading = false;
+        });
+
+        return; // <-- Important: Stop the function here
+      }
+      // --- END OF MOCK DATA SECTION ---
+
+      // --- This is your original API call logic ---
+      // It will only run if _useMockData is false.
       final uri = Uri.parse(
         '$_baseUrl/bookings/user/${widget.userId}?role=${widget.role}',
       );
-      // --- END OF FIX ---
 
       final response = await http.get(uri);
 

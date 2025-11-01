@@ -175,7 +175,7 @@ class _LoginState extends State<Login> {
                     children: [
                       _buildInputField(
                         controller: usernameController,
-                        label: "Username or Email",
+                        label: "Username",
                         icon: Icons.person_outline,
                         validator: (value) => value!.isEmpty
                             ? "Please enter your username"
