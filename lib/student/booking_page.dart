@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:convert'; // For jsonEncode
+import 'dart:convert'; // For jsonEncode, jsonDecode
 import 'dart:io'; // For SocketException
 import 'package:http/http.dart' as http; // For API calls
 import 'package:flutter/material.dart';
@@ -7,6 +7,38 @@ import 'package:intl/intl.dart';
 import '../models/room_model.dart';
 import 'request_status.dart'; // Import the destination page
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+// --- ADDED: A model to parse the time slot data from the API ---
+class TimeSlot {
+  final int slotId;
+  final int roomId;
+  final String timePeriod; // e.g., "08:00-10:00"
+  final String status; // e.g., "Free", "Pending", "Reserved", "Disable"
+
+  TimeSlot({
+    required this.slotId,
+    required this.roomId,
+    required this.timePeriod,
+    required this.status,
+  });
+
+  factory TimeSlot.fromJson(Map<String, dynamic> json) {
+    return TimeSlot(
+      slotId: json['slot_id'],
+      roomId: json['room_id'],
+      timePeriod: json['time_period'],
+      // Matches the 'as time_slot_status' alias in your API query
+      status: json['time_slot_status'],
+    );
+  }
+
+  // Helper to format the time_period to match the UI's expectation
+  // "08:00-10:00" -> "08:00 - 10:00"
+  String get formattedTimePeriod {
+    return timePeriod.replaceAll('-', ' - ');
+  }
+}
+// --- END OF ADDED MODEL ---
 
 class BookingPage extends StatefulWidget {
   final Room room;
@@ -27,32 +59,19 @@ class _BookingPageState extends State<BookingPage> {
   late final String _baseUrl; // For API
   bool _isBooking = false; // Loading state for booking
 
-  // --- THIS SHOULD BE FETCHED FROM THE API ---
-  // This is a temporary placeholder. You should fetch real-time
-  // slot data for the selected room and date.
-  final Map<String, int> timeSlots = {
-    // 'time_period': slot_id (from database)
-    '08:00 - 10:00': 1,
-    '10:00 - 12:00': 2,
-    '13:00 - 15:00': 3,
-    '15:00 - 17:00': 4,
-  };
-
-  // --- THIS STATUS SHOULD ALSO COME FROM THE API ---
-  final Map<int, String> timeSlotStatus = {
-    // slot_id: status
-    1: 'disable',
-    2: 'reserved',
-    3: 'pending',
-    4: 'free',
-  };
+  // --- CHANGED: These are now populated from the API ---
+  bool _isLoadingSlots = true;
+  String? _slotFetchError;
+  Map<String, int> timeSlots = {}; // '08:00 - 10:00': slot_id
+  Map<int, String> timeSlotStatus = {}; // slot_id: status
+  // --- END OF CHANGES ---
 
   @override
   void initState() {
     super.initState();
     _setBaseUrl();
     _updateDateTime();
-    // TODO: Fetch real-time slot status here
+    _fetchTimeSlots(); // <-- CHANGED: Fetch real data
     timer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _updateDateTime(),
@@ -64,6 +83,64 @@ class _BookingPageState extends State<BookingPage> {
     String? hostIp = dotenv.env['HOST_IP']; // <-- Your IP
     _baseUrl = 'http://$hostIp:3000/api';
   }
+
+  // --- NEW FUNCTION: To fetch time slots from the API ---
+  Future<void> _fetchTimeSlots() async {
+    setState(() {
+      _isLoadingSlots = true;
+      _slotFetchError = null;
+    });
+
+    final String apiUrl = '$_baseUrl/rooms/${widget.room.roomId}/slots';
+
+    try {
+      final response = await http.get(Uri.parse(apiUrl));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        final List<TimeSlot> fetchedSlots = data
+            .map((json) => TimeSlot.fromJson(json))
+            .toList();
+
+        // Temporary maps to hold new data
+        final Map<String, int> newTimeSlots = {};
+        final Map<int, String> newTimeSlotStatus = {};
+
+        for (var slot in fetchedSlots) {
+          // Use the helper to format the key, e.g., "08:00 - 10:00"
+          newTimeSlots[slot.formattedTimePeriod] = slot.slotId;
+          newTimeSlotStatus[slot.slotId] = slot.status;
+        }
+
+        setState(() {
+          timeSlots = newTimeSlots;
+          timeSlotStatus = newTimeSlotStatus;
+          _isLoadingSlots = false;
+        });
+      } else {
+        final data = json.decode(response.body);
+        setState(() {
+          _slotFetchError = data['error'] ?? 'Failed to load time slots.';
+          _isLoadingSlots = false;
+        });
+      }
+    } on SocketException {
+      if (!mounted) return;
+      setState(() {
+        _slotFetchError = 'Network error. Check connection and IP.';
+        _isLoadingSlots = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _slotFetchError = 'An unexpected error occurred: $e';
+        _isLoadingSlots = false;
+      });
+    }
+  }
+  // --- END OF NEW FUNCTION ---
 
   void _updateDateTime() {
     final now = DateTime.now();
@@ -239,10 +316,194 @@ class _BookingPageState extends State<BookingPage> {
     );
   }
 
+  // --- NEW WIDGET: To build the body content ---
+  Widget _buildBody() {
+    // 1. Loading State
+    if (_isLoadingSlots) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // 2. Error State
+    if (_slotFetchError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                _slotFetchError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.red, fontSize: 16),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _fetchTimeSlots,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // 3. Empty State (Successful fetch, but no slots)
+    if (timeSlots.isEmpty) {
+      return const Center(
+        child: Text(
+          'No time slots available for this room.',
+          style: TextStyle(fontSize: 16, color: Colors.grey),
+        ),
+      );
+    }
+
+    // 4. Success State (Data is loaded)
+    final slotKeys = timeSlots.keys.toList();
+    // <-- ADDED: Get current time string to compare -->
+    final nowString = currentTime; // This is already in 'HH:mm' format
+
+    return SingleChildScrollView(
+      // <-- ADDED: To prevent overflow if many slots
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Date + Time
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              // Style: Use subtle shadow like template
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.calendar_today, color: Colors.grey),
+                    const SizedBox(width: 8),
+                    Text(
+                      "Today: $currentDate",
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.access_time, color: Colors.grey),
+                    const SizedBox(width: 8),
+                    Text(
+                      "Time: $currentTime",
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Time Slots
+          ...slotKeys.map((slot) {
+            final slotId = timeSlots[slot]!;
+            // <-- CHANGED: Renamed to apiStatus -->
+            final apiStatus = timeSlotStatus[slotId] ?? 'free';
+            final index = slotKeys.indexOf(slot);
+            final isSelected = selectedSlotIndex == index;
+
+            // --- NEW LOGIC ADDED: Check if time slot is in the past ---
+            String displayStatus = apiStatus;
+            bool isPastTime = false;
+
+            try {
+              // Extract end time from "08:00 - 10:00"
+              final String endTimeString = slot.split(' - ')[1]; // "10:00"
+
+              // Compare currentTime ("HH:mm") with endTimeString ("HH:mm")
+              // String comparison works correctly for "HH:mm" format
+              if (nowString.compareTo(endTimeString) > 0) {
+                isPastTime = true;
+              }
+            } catch (e) {
+              // Fallback in case string parsing fails, don't disable
+              debugPrint("Error parsing time slot: $e");
+            }
+
+            // If the slot is 'free' but the time is past, set status to 'disable'
+            if (isPastTime && apiStatus.toLowerCase() == 'free') {
+              displayStatus = 'disable';
+            }
+
+            // Final check for tappable state
+            final bool canTap = displayStatus.toLowerCase() == 'free';
+            // --- END OF NEW LOGIC ---
+
+            return Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                // Style: Show selection with border
+                side: BorderSide(
+                  color: isSelected
+                      ? const Color(0xFF587A7A)
+                      : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+              // <-- CHANGED: Use displayStatus for color -->
+              color: getStatusColor(displayStatus),
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              child: ListTile(
+                title: Text(
+                  slot,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white,
+                  ),
+                ),
+                trailing: Text(
+                  // <-- CHANGED: Use displayStatus for text -->
+                  displayStatus.toUpperCase(),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                // <-- CHANGED: Use canTap for onTap logic -->
+                onTap: !canTap
+                    ? null
+                    : () {
+                        setState(() {
+                          if (selectedSlotIndex == index) {
+                            selectedSlotIndex = -1;
+                            bookedSlots = 0;
+                          } else {
+                            selectedSlotIndex = index;
+                            bookedSlots = 1;
+                          }
+                        });
+                      },
+              ),
+            );
+          }).toList(),
+          const SizedBox(height: 150), // <-- Space for the bottom sheet
+        ],
+      ),
+    );
+  }
+  // --- END OF NEW WIDGET ---
+
   @override
   Widget build(BuildContext context) {
-    final slotKeys = timeSlots.keys.toList();
-
     return Scaffold(
       // Style: Match template
       backgroundColor: const Color(0xFFF5F5F5),
@@ -261,112 +522,9 @@ class _BookingPageState extends State<BookingPage> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Date + Time
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                // Style: Use subtle shadow like template
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              margin: const EdgeInsets.symmetric(vertical: 6),
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.calendar_today, color: Colors.grey),
-                      const SizedBox(width: 8),
-                      Text(
-                        "Today: $currentDate",
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.access_time, color: Colors.grey),
-                      const SizedBox(width: 8),
-                      Text(
-                        "Time: $currentTime",
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Time Slots
-            ...slotKeys.map((slot) {
-              final slotId = timeSlots[slot]!;
-              final status = timeSlotStatus[slotId] ?? 'free';
-              final index = slotKeys.indexOf(slot);
-              final isSelected = selectedSlotIndex == index;
-              final bool canTap = status.toLowerCase() == 'free';
-
-              return Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  // Style: Show selection with border
-                  side: BorderSide(
-                    color: isSelected
-                        ? const Color(0xFF587A7A)
-                        : Colors.transparent,
-                    width: 3,
-                  ),
-                ),
-                color: getStatusColor(status),
-                margin: const EdgeInsets.symmetric(vertical: 6),
-                child: ListTile(
-                  title: Text(
-                    slot,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                    ),
-                  ),
-                  trailing: Text(
-                    status.toUpperCase(),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  onTap: !canTap
-                      ? null
-                      : () {
-                          setState(() {
-                            if (selectedSlotIndex == index) {
-                              selectedSlotIndex = -1;
-                              bookedSlots = 0;
-                            } else {
-                              selectedSlotIndex = index;
-                              bookedSlots = 1;
-                            }
-                          });
-                        },
-                ),
-              );
-            }).toList(),
-            const SizedBox(height: 150),
-          ],
-        ),
-      ),
+      // --- CHANGED: Use the new _buildBody method ---
+      body: _buildBody(),
+      // --- END OF CHANGE ---
 
       // Confirm Booking Bottom
       bottomSheet: Padding(
@@ -393,6 +551,9 @@ class _BookingPageState extends State<BookingPage> {
                 ),
                 ElevatedButton(
                   onPressed: selectedSlotIndex == -1
+                      ? null
+                      // --- CHANGED: Also disable if loading slots ---
+                      : _isLoadingSlots
                       ? null
                       : _showConfirmDialog,
                   style: ElevatedButton.styleFrom(
