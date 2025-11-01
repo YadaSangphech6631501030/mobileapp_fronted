@@ -150,7 +150,7 @@ class _StaffHistoryState extends State<StaffHistory> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.teal.shade50,
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         backgroundColor: const Color(0xFF95C6C9),
         elevation: 0,
@@ -169,7 +169,6 @@ class _StaffHistoryState extends State<StaffHistory> {
           Container(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             decoration: BoxDecoration(
-              color: Colors.white,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.05),

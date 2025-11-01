@@ -112,7 +112,7 @@ class _CheckRequestState extends State<CheckRequest> {
       case 'Rejected':
         return Colors.redAccent; // Style: Red for error/rejection
       default: // Pending
-        return Colors.orange.shade700; // A distinct "pending" color
+        return Color(0xFF44D0FF); // A distinct "pending" color
     }
   }
 
@@ -254,7 +254,7 @@ class _CheckRequestState extends State<CheckRequest> {
                                 onPressed: () => _approveRequest(index),
                                 // Style: Primary button color
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF587A7A),
+                                  backgroundColor: Colors.green,
                                 ),
                                 child: const Text(
                                   'Approve',
