@@ -186,7 +186,7 @@ class _RequestStatusState extends State<RequestStatus> {
                   Text(
                     'Status: ${request.status}',
                     style: const TextStyle(
-                      color: Colors.orange, // Pending is orange
+                      color: const Color(0xFF44D0FF),// Pending is blue
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
                     ),
