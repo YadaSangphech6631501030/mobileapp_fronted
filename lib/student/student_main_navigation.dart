@@ -9,13 +9,13 @@ import '../account.dart';
 class StudentMainNavigation extends StatefulWidget {
   final int? userId;
   final String? username;
-  final String? email; // This is correct
+  final String? email;
 
   const StudentMainNavigation({
     super.key,
     this.userId,
     this.username,
-    this.email, // This is correct
+    this.email,
   });
 
   @override
@@ -33,11 +33,11 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
     _pages = <Widget>[
       StudentBrowseRoomLists(userId: widget.userId ?? 0),
       RequestStatus(userId: widget.userId ?? 0, role: 'student'),
-      const StudentHistory(),
+      // ✅ FIX: Pass the userId to StudentHistory
+      StudentHistory(userId: widget.userId ?? 0),
       Account(
         userId: widget.userId ?? 0,
         username: widget.username ?? 'Student',
-        // ✅ FIX: Check for null OR empty string
         email: (widget.email == null || widget.email!.isEmpty)
             ? 'no-email@provided.com'
             : widget.email!,

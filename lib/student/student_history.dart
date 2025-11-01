@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class StudentHistory extends StatefulWidget {
-  const StudentHistory({super.key});
+  final int userId;
+
+  const StudentHistory({super.key, required this.userId});
 
   @override
   State<StudentHistory> createState() => _StudentHistoryState();
@@ -12,56 +17,96 @@ class _StudentHistoryState extends State<StudentHistory> {
   String _searchText = '';
   String? _filterDateStr; // yyyy-MM-dd
 
-  final List<Map<String, String>> _historyList = [
-    {
-      'room': 'Room 101',
-      'date': '2025-10-02',
-      'time': '10:00 - 12:00',
-      'status': 'Approved',
-      'note': '',
-      'approver': 'Sittichai',
-    },
-    {
-      'room': 'Room 102',
-      'date': '2025-10-02',
-      'time': '13:00 - 15:00',
-      'status': 'Approved',
-      'note': '',
-      'approver': 'Surapong',
-    },
-    {
-      'room': 'Room 103',
-      'date': '2025-10-03',
-      'time': '09:00 - 11:00',
-      'status': 'Reject',
-      'note': 'Time conflict with another booking.',
-      'approver': 'Sittichai',
-    },
-    {
-      'room': 'Room 104',
-      'date': '2025-10-04',
-      'time': '10:00 - 12:00',
-      'status': 'Reject',
-      'note': 'Room under maintenance.',
-      'approver': 'Surapong',
-    },
-  ];
+  // ✅ FIX: Changed type to <Map<String, dynamic>>
+  List<Map<String, dynamic>> _allHistory = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+  late String _baseUrl;
 
   @override
   void initState() {
     super.initState();
-    // This listener updates the search text state whenever the user types
     _searchCtrl.addListener(() {
       setState(() {
         _searchText = _searchCtrl.text;
       });
     });
+    _setBaseUrlAndFetch();
   }
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  /// Sets the base URL from .env and then fetches history
+  void _setBaseUrlAndFetch() async {
+    String? hostIp = dotenv.env['HOST_IP'];
+    if (hostIp == null) {
+      print("HOST_IP not found in .env file. Using fallback 10.0.2.2");
+      _baseUrl = 'http://10.0.2.2:3000/api';
+    } else {
+      _baseUrl = 'http://$hostIp:3000/api';
+    }
+    _fetchHistory();
+  }
+
+  /// Fetches the list of history from the backend
+  Future<void> _fetchHistory() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final uri = Uri.parse(
+        "$_baseUrl/bookings/user/${widget.userId}?role=student",
+      );
+      final response = await http.get(uri);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        setState(() {
+          // Map backend data to the format the UI expects
+          _allHistory = data.map((item) {
+            // Format the date string
+            final String dateString = item['booking_date'];
+            final String formattedDate = DateTime.parse(
+              dateString,
+            ).toIso8601String().split('T')[0];
+
+            // Standardize status
+            String status = item['status'] ?? 'pending';
+            if (status == 'approved') status = 'Approved';
+            if (status == 'rejected') status = 'Reject';
+
+            // This map is correctly inferred as Map<String, dynamic>
+            return {
+              'room': item['room_name'] ?? 'N/A',
+              'date': formattedDate, // e.g., "2025-10-27"
+              'time': item['time_period'] ?? 'N/A',
+              'status': status,
+              'note': item['reject_reason'] ?? '',
+              'approver': item['approver_name'] ?? 'N/A',
+            };
+          }).toList();
+        });
+      } else {
+        setState(() {
+          _errorMessage =
+              'Error ${response.statusCode}: ${json.decode(response.body)['error']}';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Failed to connect to server: $e';
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   String _yyyyMMdd(DateTime d) {
@@ -97,12 +142,13 @@ class _StudentHistoryState extends State<StudentHistory> {
 
   @override
   Widget build(BuildContext context) {
-    // Apply filters directly in build
-    final filtered = _historyList.where((item) {
-      // Search logic checks if approver name contains the search text
+    final filtered = _allHistory.where((item) {
+      // ✅ FIX: Cast 'approver' to String for toLowerCase()
       final okSearch =
           _searchText.isEmpty ||
-          item['approver']!.toLowerCase().contains(_searchText.toLowerCase());
+          (item['approver'] as String).toLowerCase().contains(
+            _searchText.toLowerCase(),
+          );
       final okDate = _filterDateStr == null || item['date'] == _filterDateStr;
       return okSearch && okDate;
     }).toList();
@@ -180,7 +226,7 @@ class _StudentHistoryState extends State<StudentHistory> {
                       }
                     },
                     icon: const Icon(
-                      Icons.filter_list,
+                      Icons.calendar_today,
                       color: Color(0xFF587A7A),
                     ),
                     tooltip: 'Filter by date',
@@ -225,10 +271,25 @@ class _StudentHistoryState extends State<StudentHistory> {
 
           // History List
           Expanded(
-            child: filtered.isEmpty
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _errorMessage != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Text(
+                        _errorMessage!,
+                        style: const TextStyle(color: Colors.red, fontSize: 16),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : filtered.isEmpty
                 ? Center(
                     child: Text(
-                      'No history found for selected filters.',
+                      _allHistory.isEmpty
+                          ? 'You have no booking history.'
+                          : 'No history found for selected filters.',
                       style: TextStyle(
                         fontSize: 16,
                         color: Colors.grey.shade600,
@@ -240,8 +301,10 @@ class _StudentHistoryState extends State<StudentHistory> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: filtered.length,
                     itemBuilder: (context, i) {
+                      // 'it' is correctly inferred as Map<String, dynamic>
                       final it = filtered[i];
-                      final isApproved = it['status'] == 'Approved';
+                      // ✅ FIX: Cast 'status' to String for comparison
+                      final isApproved = it['status'] as String == 'Approved';
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
@@ -259,8 +322,9 @@ class _StudentHistoryState extends State<StudentHistory> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
+                                  // ✅ FIX: Cast 'room' to String
                                   Text(
-                                    it['room']!,
+                                    it['room'] as String,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
@@ -282,8 +346,9 @@ class _StudentHistoryState extends State<StudentHistory> {
                                             : Colors.red.shade200,
                                       ),
                                     ),
+                                    // ✅ FIX: Cast 'status' to String
                                     child: Text(
-                                      it['status']!,
+                                      it['status'] as String,
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -296,29 +361,34 @@ class _StudentHistoryState extends State<StudentHistory> {
                                 ],
                               ),
                               const SizedBox(height: 12),
+                              // ✅ FIX: Cast 'date' to String
                               _buildInfoRow(
                                 Icons.calendar_today,
                                 'Date',
-                                _prettyDate(it['date']!),
+                                _prettyDate(it['date'] as String),
                               ),
                               const SizedBox(height: 6),
+                              // ✅ FIX: Cast 'time' to String
                               _buildInfoRow(
                                 Icons.access_time,
                                 'Time',
-                                it['time']!,
+                                it['time'] as String,
                               ),
                               const SizedBox(height: 6),
+                              // ✅ FIX: Cast 'approver' to String
                               _buildInfoRow(
                                 Icons.person,
                                 'Approver',
-                                it['approver']!,
+                                it['approver'] as String,
                               ),
-                              if (!isApproved && it['note']!.isNotEmpty) ...[
+                              // ✅ FIX: Cast 'note' to String
+                              if (!isApproved &&
+                                  (it['note'] as String).isNotEmpty) ...[
                                 const SizedBox(height: 6),
                                 _buildInfoRow(
                                   Icons.notes,
                                   'Note',
-                                  it['note']!,
+                                  it['note'] as String,
                                   isNote: true,
                                 ),
                               ],
@@ -334,7 +404,6 @@ class _StudentHistoryState extends State<StudentHistory> {
     );
   }
 
-  // Styled Info Row
   Widget _buildInfoRow(
     IconData icon,
     String label,
@@ -344,7 +413,7 @@ class _StudentHistoryState extends State<StudentHistory> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: Color(0xFF587A7A)),
+        Icon(icon, size: 18, color: const Color(0xFF587A7A)),
         const SizedBox(width: 10),
         Expanded(
           child: RichText(
