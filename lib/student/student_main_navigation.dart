@@ -30,7 +30,8 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
       StudentBrowseRoomLists(userId: widget.userId ?? 1), // Pass userId
       RequestStatus(userId: widget.userId ?? 1, role: 'student'),
       const StudentHistory(),
-      Account(username: widget.username ?? 'Student'),
+      Account(username: widget.username ?? 'Student', role: 'student'),
+
     ];
   }
 

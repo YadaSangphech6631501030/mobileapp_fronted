@@ -21,7 +21,8 @@ class _LecturerMainNavigationState extends State<LecturerMainNavigation> {
     const LecturerDashboard(),
     const CheckRequest(),
     const LecturerHistory(),
-    Account(username: widget.username ?? 'Lecturer'),
+    Account(username: widget.username ?? 'Lecturer', role: 'Lecturer'),
+
   ];
 
   void _onItemTapped(int index) {
