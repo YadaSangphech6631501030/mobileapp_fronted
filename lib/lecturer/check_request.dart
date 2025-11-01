@@ -1,56 +1,128 @@
-// lib/staff/check_request.dart
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class CheckRequest extends StatefulWidget {
-  const CheckRequest({super.key});
+  final int userId;
+  final String role;
+
+  const CheckRequest({super.key, required this.userId, required this.role});
 
   @override
   State<CheckRequest> createState() => _CheckRequestState();
 }
 
 class _CheckRequestState extends State<CheckRequest> {
-  // Using _ for private state variable
-  final List<Map<String, dynamic>> _requests = [
-    {
-      'room': 'Room 101',
-      'date': '20 Oct 2025, 10:00',
-      'status': 'Pending',
-      'student': 'Azzen’ka',
-    },
-    {
-      'room': 'Room 102',
-      'date': '20 Oct 2025, 12:00',
-      'status': 'Pending',
-      'student': 'Florentino',
-    },
-    {
-      'room': 'Room 103',
-      'date': '20 Oct 2025, 15:00',
-      'status': 'Approved', // Added for visual variety
-      'student': 'John Smith',
-    },
-    {
-      'room': 'Room 201',
-      'date': '21 Oct 2025, 09:00',
-      'status': 'Rejected', // Added for visual variety
-      'student': 'Jane Doe',
-      'reason': 'Room is under maintenance.',
-    },
-  ];
+  List<Map<String, dynamic>> _requests = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+  late String _baseUrl;
 
-  void _approveRequest(int index) {
-    setState(() {
-      _requests[index]['status'] = 'Approved';
-    });
-    // In a real app, you would also send this update to your API
+  @override
+  void initState() {
+    super.initState();
+    _setBaseUrlAndFetch();
   }
 
-  void _rejectRequest(int index) {
+  /// Sets the base URL from .env and then fetches requests
+  void _setBaseUrlAndFetch() async {
+    String? hostIp = dotenv.env['HOST_IP'];
+    if (hostIp == null) {
+      print("HOST_IP not found in .env file. Using fallback 10.0.2.2");
+      _baseUrl = 'http://10.0.2.2:3000/api';
+    } else {
+      _baseUrl = 'http://$hostIp:3000/api';
+    }
+    _fetchRequests();
+  }
+
+  /// Fetches the list of requests from the backend
+  Future<void> _fetchRequests() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final uri = Uri.parse(
+        "$_baseUrl/bookings/user/${widget.userId}?role=${widget.role}",
+      );
+      final response = await http.get(uri);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        setState(() {
+          _requests = data
+              .where((req) => req['status'] == 'pending')
+              .toList()
+              .cast<Map<String, dynamic>>();
+        });
+      } else {
+        setState(() {
+          _errorMessage =
+              'Error ${response.statusCode}: ${json.decode(response.body)['error']}';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Failed to connect to server: $e';
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  /// Generic function to handle both approve and reject actions
+  Future<void> _handleRequest(
+    int historyId,
+    String action, {
+    String? reason,
+  }) async {
+    final String apiUrl = "$_baseUrl/bookings/$historyId/approve";
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Processing request...')));
+
+    try {
+      final response = await http.post(
+        Uri.parse(apiUrl),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'approver_id': widget.userId,
+          'action': action,
+          'reason': reason,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Request $action successfully.')),
+        );
+        _fetchRequests(); // Refresh the list
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${json.decode(response.body)['error']}'),
+          ),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Connection Error: $e')));
+    }
+  }
+
+  /// Shows the rejection reason dialog
+  void _rejectRequest(int historyId) {
     TextEditingController reasonController = TextEditingController();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        // Style: Apply rounded border
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: const Text(
           'Reason for Rejection',
@@ -60,9 +132,8 @@ class _CheckRequestState extends State<CheckRequest> {
           controller: reasonController,
           decoration: InputDecoration(
             hintText: 'Enter reason...',
-            // Style: Match search bar (filled, rounded, no border)
             filled: true,
-            fillColor: const Color(0xFFF5F5F5), // Light grey background
+            fillColor: const Color(0xFFF5F5F5),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide.none,
@@ -72,51 +143,47 @@ class _CheckRequestState extends State<CheckRequest> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            // Style: Muted cancel text
             child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
             onPressed: () {
               if (reasonController.text.isNotEmpty) {
-                setState(() {
-                  _requests[index]['status'] = 'Rejected';
-                  _requests[index]['reason'] = reasonController.text;
-                });
+                _handleRequest(
+                  historyId,
+                  'rejected',
+                  reason: reasonController.text,
+                );
                 Navigator.pop(context);
-                // In a real app, you would send this update to your API
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please provide a reason.')),
+                );
               }
-              // Optional: Show a small error if the reason is empty
             },
-            // Style: Use red for destructive action
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.redAccent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: const Text(
-              'Reject',
-              style: TextStyle(color: Colors.white), // Style: White text
-            ),
+            child: const Text('Reject', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  // Style: Renamed to _getStatusColor and colors matched to style guide
   Color _getStatusColor(String status) {
     switch (status) {
       case 'Approved':
-        return Colors.green; // Style: Green for success
+        return Colors.green;
       case 'Rejected':
-        return Colors.redAccent; // Style: Red for error/rejection
+        return Colors.redAccent;
       default: // Pending
-        return Color(0xFF44D0FF); // A distinct "pending" color
+        return Colors.orange.shade700;
     }
   }
 
-  // กำหนดไอคอนตามสถานะ
   IconData getStatusIcon(String status) {
     switch (status) {
       case 'Approved':
@@ -131,40 +198,53 @@ class _CheckRequestState extends State<CheckRequest> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Style: Main background color
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
-        // Style: AppBar color
         backgroundColor: const Color(0xFF95C6C9),
-        // Style: AppBar title
         title: const Text(
           'Check Requests',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        // Style: AppBar icon color
         iconTheme: const IconThemeData(color: Colors.white),
+        // ✅ FIX: Removed the 'actions' property and the refresh button
       ),
-      body: _requests.isEmpty
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(color: Colors.red, fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          : _requests.isEmpty
           ? const Center(
-              // Style: Empty state text
               child: Text(
-                'No requests found.',
+                'No pending requests found.',
                 style: TextStyle(fontSize: 16, color: Colors.grey),
               ),
             )
           : ListView.builder(
-              // Style: Main padding
               padding: const EdgeInsets.all(10),
-              // FIX: Use _requests.length
               itemCount: _requests.length,
               itemBuilder: (context, index) {
-                // FIX: Use _requests[index]
                 final request = _requests[index];
                 final status = request['status'] as String;
-                final isPending = status == 'Pending';
+                final int historyId = request['history_id'];
+
+                // ✅ FIX: Format the date string
+                // This parses the full timestamp (like "2025-10-27T17:00:00.000Z")
+                // and formats it to just the date part (like "2025-10-27")
+                final String dateString = request['booking_date'];
+                final String formattedDate = DateTime.parse(
+                  dateString,
+                ).toIso8601String().split('T')[0];
 
                 return Card(
-                  // Style: Card properties
                   margin: const EdgeInsets.symmetric(vertical: 6),
                   elevation: 3,
                   color: Colors.white,
@@ -172,31 +252,28 @@ class _CheckRequestState extends State<CheckRequest> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Padding(
-                    // Style: Internal card padding
                     padding: const EdgeInsets.all(12.0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          request['room'],
+                          request['room_name'],
                           style: const TextStyle(
-                            // Style: Title size
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Student: ${request['student']}',
-                          // Style: Subtitle size
+                          'Student: ${request['student_name']}',
                           style: const TextStyle(
                             fontSize: 14,
                             color: Colors.black54,
                           ),
                         ),
+                        // ✅ FIX: Use the new 'formattedDate' variable
                         Text(
-                          'Time: ${request['date']}',
-                          // Style: Subtitle size
+                          'Time: $formattedDate ${request['time_period']}',
                           style: const TextStyle(
                             fontSize: 14,
                             color: Colors.black54,
@@ -206,64 +283,39 @@ class _CheckRequestState extends State<CheckRequest> {
                         Text(
                           'Status: $status',
                           style: TextStyle(
-                            // Style: Subtitle size
                             fontSize: 14,
                             color: _getStatusColor(status),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-
-                        // Style: Added 'Reason' display if rejected
-                        if (status == 'Rejected' && request['reason'] != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4.0),
-                            child: Text(
-                              'Reason: ${request['reason']}',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.red.shade700,
-                                fontStyle: FontStyle.italic,
+                        const Divider(height: 20),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            ElevatedButton(
+                              onPressed: () => _rejectRequest(historyId),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.redAccent,
+                              ),
+                              child: const Text(
+                                'Reject',
+                                style: TextStyle(color: Colors.white),
                               ),
                             ),
-                          ),
-
-                        // Style: Only show buttons if pending
-                        if (isPending) const Divider(height: 20),
-                        if (isPending)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              // Reject Button
-                              ElevatedButton(
-                                // FIX: Call _rejectRequest
-                                onPressed: () => _rejectRequest(index),
-                                // Style: Destructive action color
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.redAccent,
-                                ),
-                                child: const Text(
-                                  'Reject',
-                                  // Style: White text
-                                  style: TextStyle(color: Colors.white),
-                                ),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              onPressed: () =>
+                                  _handleRequest(historyId, 'approved'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.green,
                               ),
-                              const SizedBox(width: 8),
-                              // Approve Button
-                              ElevatedButton(
-                                // FIX: Call _approveRequest
-                                onPressed: () => _approveRequest(index),
-                                // Style: Primary button color
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.green,
-                                ),
-                                child: const Text(
-                                  'Approve',
-                                  // Style: White text
-                                  style: TextStyle(color: Colors.white),
-                                ),
+                              child: const Text(
+                                'Approve',
+                                style: TextStyle(color: Colors.white),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),

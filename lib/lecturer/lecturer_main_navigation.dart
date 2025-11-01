@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'lecturer_dashboard.dart';
-import 'check_request.dart';
+import 'check_request.dart'; // ✅ Import the correct page
 import 'lecturer_history.dart';
-import '../account.dart'; // Make sure this path is correct
+import '../account.dart';
 
 class LecturerMainNavigation extends StatefulWidget {
   final int? userId;
   final String? username;
-  final String? email; // This is correct
+  final String? email;
 
   const LecturerMainNavigation({
     super.key,
     this.userId,
     this.username,
-    this.email, // This is correct
+    this.email,
   });
 
   @override
@@ -23,14 +23,15 @@ class LecturerMainNavigation extends StatefulWidget {
 class _LecturerMainNavigationState extends State<LecturerMainNavigation> {
   int _selectedIndex = 0;
 
+  // ✅ Page list is now in a getter and uses widget properties
   List<Widget> get _pages => <Widget>[
     const LecturerDashboard(),
-    const CheckRequest(),
+    // ✅ Replaced placeholder with the actual CheckRequest page
+    CheckRequest(userId: widget.userId ?? 0, role: 'lecturer'),
     const LecturerHistory(),
     Account(
       userId: widget.userId ?? 0,
       username: widget.username ?? 'Lecturer',
-      // ✅ FIX: Check for null OR empty string
       email: (widget.email == null || widget.email!.isEmpty)
           ? 'no-email@provided.com'
           : widget.email!,
