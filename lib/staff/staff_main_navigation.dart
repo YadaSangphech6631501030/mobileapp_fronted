@@ -21,7 +21,8 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
     const StaffDashboard(),
     const StaffRoomManagement(),
     const StaffHistory(),
-    Account(username: widget.username ?? 'Staff'),
+    Account(username: widget.username ?? 'staff', role: 'staff'),
+
   ];
 
   void _onItemTapped(int index) {
