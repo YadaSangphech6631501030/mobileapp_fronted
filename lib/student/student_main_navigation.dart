@@ -9,8 +9,14 @@ import '../account.dart';
 class StudentMainNavigation extends StatefulWidget {
   final int? userId;
   final String? username;
+  final String? email; // This is correct
 
-  const StudentMainNavigation({super.key, this.userId, this.username});
+  const StudentMainNavigation({
+    super.key,
+    this.userId,
+    this.username,
+    this.email, // This is correct
+  });
 
   @override
   State<StudentMainNavigation> createState() => _StudentMainNavigationState();
@@ -19,19 +25,24 @@ class StudentMainNavigation extends StatefulWidget {
 class _StudentMainNavigationState extends State<StudentMainNavigation> {
   int _selectedIndex = 0;
 
-  // --- FIX: This list is now built in initState ---
   late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
-    // --- FIX: Pass the userId to the pages that need it ---
     _pages = <Widget>[
-      StudentBrowseRoomLists(userId: widget.userId ?? 1), // Pass userId
-      RequestStatus(userId: widget.userId ?? 1, role: 'student'),
+      StudentBrowseRoomLists(userId: widget.userId ?? 0),
+      RequestStatus(userId: widget.userId ?? 0, role: 'student'),
       const StudentHistory(),
-      Account(username: widget.username ?? 'Student', role: 'student'),
-
+      Account(
+        userId: widget.userId ?? 0,
+        username: widget.username ?? 'Student',
+        // ✅ FIX: Check for null OR empty string
+        email: (widget.email == null || widget.email!.isEmpty)
+            ? 'no-email@provided.com'
+            : widget.email!,
+        role: 'student',
+      ),
     ];
   }
 
@@ -44,52 +55,33 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // --- FIX: Use _pages from state ---
       body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
-
-        // Style: Use white for selected item (matches AppBar title)
         selectedItemColor: Colors.white,
-        // Style: Use dark teal for unselected items (from style guide)
         unselectedItemColor: const Color(0xFF587A7A),
-        // Style: Match AppBar background color
         backgroundColor: const Color(0xFF95C6C9),
-
-        // Style: Set bold for selected label
         selectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 15,
         ),
-        // Style: Set normal for unselected label
         unselectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.normal,
           fontSize: 15,
         ),
-
         items: const [
           BottomNavigationBarItem(
-            // FIX: Removed hardcoded color
             icon: Icon(Icons.meeting_room),
             label: 'Rooms',
           ),
           BottomNavigationBarItem(
-            // FIX: Removed hardcoded color
             icon: Icon(Icons.pending_actions),
             label: 'Status',
           ),
-          BottomNavigationBarItem(
-            // FIX: Removed hardcoded color
-            icon: Icon(Icons.history),
-            label: 'History',
-          ),
-          BottomNavigationBarItem(
-            // FIX: Removed hardcoded color
-            icon: Icon(Icons.person),
-            label: 'Account',
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
         ],
       ),
     );
