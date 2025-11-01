@@ -159,11 +159,11 @@ class _BookingPageState extends State<BookingPage> {
   Color getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'disable':
-        return Colors.grey;
+        return Colors.red;
       case 'reserved':
         return const Color(0xFFEFAE20);
       case 'pending':
-        return const Color(0xFFC84D24);
+        return  const Color(0xFF44D0FF);
       case 'free':
         return Colors.green;
       default:
@@ -285,7 +285,7 @@ class _BookingPageState extends State<BookingPage> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               // Style: Match your primary button
-              backgroundColor: const Color(0xFF587A7A),
+              backgroundColor:  Colors.green,
             ),
             onPressed: _isBooking
                 ? null
@@ -558,7 +558,7 @@ class _BookingPageState extends State<BookingPage> {
                       : _showConfirmDialog,
                   style: ElevatedButton.styleFrom(
                     // Style: Match template's primary button
-                    backgroundColor: const Color(0xFF587A7A),
+                    backgroundColor: Colors.green,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
