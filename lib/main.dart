@@ -6,5 +6,5 @@ import 'package:mobileapp_project/staff/staff_main_navigation.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
-  runApp(MaterialApp(debugShowCheckedModeBanner: false, home: LecturerMainNavigation()));
+  runApp(MaterialApp(debugShowCheckedModeBanner: false, home: StaffMainNavigation()));
 }

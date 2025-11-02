@@ -41,33 +41,40 @@ class _StaffHistoryState extends State<StaffHistory> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: const Color(0xFF8FBCBB),
         title: const Text(
-          "History",
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-          ),
+          'History',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
-        backgroundColor: const Color(0xFF95C6C9),
         elevation: 0,
       ),
       body: Container(
-        color: const Color(0xFFF5F5F5),
+        color: const Color(0xFFF2F6F6),
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Search bar
+            // Search bar (เพิ่มไอคอนแว่น + ขอบดำ)
             TextField(
               controller: _searchController,
               decoration: InputDecoration(
                 hintText: 'Search by room name',
-                // prefixIcon: const Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search),
                 filled: true,
                 fillColor: Colors.white,
-                border: OutlineInputBorder(
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 16,
+                ),
+                enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Colors.black, width: 2.0),
+                  borderSide: const BorderSide(
+                    color: Colors.black87,
+                    width: 1.2,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Colors.black, width: 1.5),
                 ),
               ),
             ),
@@ -79,28 +86,18 @@ class _StaffHistoryState extends State<StaffHistory> {
                   final room = _filteredRooms[index];
                   final available = room['status'] == 'Available';
                   return Card(
-                    color: Colors.white, // พื้นหลังขาว #FFFFFF
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ), // ห่าง 16 ด้านข้าง
                       title: Text(
                         room['room']!,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(
-                          top: 8.0,
-                        ), // ห่างจาก Room ลงมา 8 (รวมแล้ว ~16)
-                        child: Text(
-                          'Status: ${room['status']}',
-                          style: TextStyle(
-                            color: available ? Colors.green : Colors.red,
-                          ),
+                      subtitle: Text(
+                        'Status: ${room['status']}',
+                        style: TextStyle(
+                          color: available ? Colors.green : Colors.red,
                         ),
                       ),
                       onTap: () {
@@ -124,7 +121,6 @@ class _StaffHistoryState extends State<StaffHistory> {
   }
 }
 
-// 📗 หน้าที่สอง: แสดงประวัติของห้องที่เลือก
 class RoomHistoryDetail extends StatefulWidget {
   final String roomName;
   const RoomHistoryDetail({super.key, required this.roomName});
@@ -138,7 +134,7 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
     {
       'room': 'Room 101',
       'date': '2 Oct 2025',
-      'time': '10:00-12:00',
+      'time': '10:00 - 12:00',
       'status': 'Approved',
       'approver': 'Sittichai',
       'note': '',
@@ -146,7 +142,7 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
     {
       'room': 'Room 101',
       'date': '3 Oct 2025',
-      'time': '13:00-15:00',
+      'time': '13:00 - 15:00',
       'status': 'Approved',
       'approver': 'Surapong',
       'note': '',
@@ -154,7 +150,7 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
     {
       'room': 'Room 101',
       'date': '4 Oct 2025',
-      'time': '15:00-17:00',
+      'time': '15:00 - 17:00',
       'status': 'Reject',
       'approver': 'Sittichai',
       'note': 'Room maintenance',
@@ -163,7 +159,7 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
 
   List<Map<String, String>> _filteredHistory = [];
   final TextEditingController _searchController = TextEditingController();
-  String _selectedStatus = 'All';
+  String _selectedTimeSlot = 'All';
 
   @override
   void initState() {
@@ -181,35 +177,58 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
         final matchRoom = h['room'] == widget.roomName;
         final matchApprover =
             query.isEmpty || h['approver']!.toLowerCase().contains(query);
-        final matchStatus =
-            _selectedStatus == 'All' || h['status'] == _selectedStatus;
-        return matchRoom && matchApprover && matchStatus;
+        final matchTime =
+            _selectedTimeSlot == 'All' || h['time'] == _selectedTimeSlot;
+        return matchRoom && matchApprover && matchTime;
       }).toList();
     });
   }
 
-  void _openFilterDialog() {
+  void _openTimeFilterDialog() {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Filter by status'),
+        title: const Text('Filter by time slot'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          children: ['All', 'Approved', 'Reject'].map((status) {
-            return RadioListTile<String>(
-              value: status,
-              groupValue: _selectedStatus,
-              title: Text(status),
-              onChanged: (v) {
-                setState(() {
-                  _selectedStatus = v!;
-                  _applyFilters();
-                });
-                Navigator.pop(ctx);
-              },
-            );
-          }).toList(),
+          children:
+              [
+                'All',
+                '08:00 - 10:00',
+                '10:00 - 12:00',
+                '13:00 - 15:00',
+                '15:00 - 17:00',
+              ].map((time) {
+                return RadioListTile<String>(
+                  value: time,
+                  groupValue: _selectedTimeSlot,
+                  title: Text(time),
+                  onChanged: (v) {
+                    setState(() {
+                      _selectedTimeSlot = v!;
+                      _applyFilters();
+                    });
+                    Navigator.pop(ctx);
+                  },
+                );
+              }).toList(),
         ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _selectedTimeSlot = 'All';
+                _applyFilters();
+              });
+              Navigator.pop(ctx);
+            },
+            child: const Text("Clear"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Close"),
+          ),
+        ],
       ),
     );
   }
@@ -217,39 +236,74 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      //  AppBar: สีเหมือนหน้าแรก + title เดียวกัน + ลูกศรสีดำ
       appBar: AppBar(
-        title: Text(
-          "History of ${widget.roomName}",
-          style: const TextStyle(color: Colors.white),
-        ),
         backgroundColor: const Color(0xFF8FBCBB),
+        title: Text(
+          'History of ${widget.roomName}', // ✅ แสดงชื่อห้องที่กดเข้ามา
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        iconTheme: const IconThemeData(color: Colors.black), // ✅ ลูกศรสีดำ
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
       ),
+
       body: Container(
-        // color: const Color.fromARGB(255, 150, 239, 6),
+        color: const Color(0xFFF2F6F6),
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Search approver
-            TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search by approver name',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.filter_list),
-                  onPressed: _openFilterDialog,
+            //  Search +  Filter
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'Search by approver name',
+                      prefixIcon: const Icon(Icons.search),
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 16,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: Colors.black87,
+                          width: 1.2,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: Colors.black,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
+                const SizedBox(width: 10),
+                Container(
+                  // decoration: BoxDecoration(
+                  //   color: Colors.white,
+                  //   borderRadius: BorderRadius.circular(10),
+                  //   border: Border.all(color: Colors.black87, width: 1.2),
+                  // ),
+                  child: IconButton(
+                    icon: const Icon(Icons.access_time),
+                    onPressed: _openTimeFilterDialog,
+                  ),
                 ),
-              ),
+              ],
             ),
             const SizedBox(height: 10),
+
+            // 🗂️ รายการประวัติ
             Expanded(
               child: ListView.builder(
                 itemCount: _filteredHistory.length,
@@ -266,7 +320,6 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _line('Room', it['room']!),
                           _line('Date', it['date']!),
                           _line('Time', it['time']!),
                           Row(
@@ -285,7 +338,7 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
                             ],
                           ),
                           _line('Approver', it['approver']!),
-                          if (!approved && it['note']!.isNotEmpty)
+                          if (it['note']!.isNotEmpty)
                             _line('Note', it['note']!),
                         ],
                       ),
