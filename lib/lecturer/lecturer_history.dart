@@ -115,14 +115,6 @@ class _LecturerHistoryState extends State<LecturerHistory> {
                   borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(color: Colors.black12),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Colors.black12),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Colors.black45),
-                ),
               ),
             ),
             const SizedBox(height: 12),
