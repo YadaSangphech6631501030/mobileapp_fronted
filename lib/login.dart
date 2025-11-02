@@ -73,6 +73,8 @@ class _LoginState extends State<Login> {
         final String role = data['role'];
         final int userId = data['id'];
         final String username = data['username'];
+        // ✅ FIX 1: Get the email from the login response
+        final String email = data['email'] ?? '';
 
         if (!mounted) return;
 
@@ -81,24 +83,33 @@ class _LoginState extends State<Login> {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (context) =>
-                  StudentMainNavigation(userId: userId, username: username),
+              builder: (context) => StudentMainNavigation(
+                userId: userId,
+                username: username,
+                email: email, // ✅ FIX 2: Pass the email
+              ),
             ),
           );
         } else if (role == 'lecturer') {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (context) =>
-                  LecturerMainNavigation(userId: userId, username: username),
+              builder: (context) => LecturerMainNavigation(
+                userId: userId,
+                username: username,
+                email: email, // ✅ FIX 3: Pass the email
+              ),
             ),
           );
         } else if (role == 'staff') {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (context) =>
-                  StaffMainNavigation(userId: userId, username: username),
+              builder: (context) => StaffMainNavigation(
+                userId: userId,
+                username: username,
+                email: email, // ✅ FIX 4: Pass the email
+              ),
             ),
           );
         } else {

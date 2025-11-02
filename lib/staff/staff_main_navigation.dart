@@ -7,8 +7,14 @@ import '../account.dart';
 class StaffMainNavigation extends StatefulWidget {
   final int? userId;
   final String? username;
+  final String? email; // This is correct
 
-  const StaffMainNavigation({super.key, this.userId, this.username});
+  const StaffMainNavigation({
+    super.key,
+    this.userId,
+    this.username,
+    this.email, // This is correct
+  });
 
   @override
   State<StaffMainNavigation> createState() => _StaffMainNavigationState();
@@ -21,7 +27,15 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
     const StaffDashboard(),
     const StaffRoomManagement(),
     const StaffHistory(),
-    Account(username: widget.username ?? 'Staff'),
+    Account(
+      userId: widget.userId ?? 0,
+      username: widget.username ?? 'Staff',
+      // ✅ FIX: Check for null OR empty string
+      email: (widget.email == null || widget.email!.isEmpty)
+          ? 'no-email@provided.com'
+          : widget.email!,
+      role: 'staff',
+    ),
   ];
 
   void _onItemTapped(int index) {
@@ -38,46 +52,25 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
-
-        // Style: Use white for selected item (matches AppBar title)
         selectedItemColor: Colors.white,
-        // Style: Use dark teal for unselected items (from style guide)
         unselectedItemColor: const Color(0xFF587A7A),
-        // Style: Match AppBar background color
         backgroundColor: const Color(0xFF95C6C9),
-
-        // Style: Set bold for selected label
         selectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 15,
         ),
-        // Style: Set normal for unselected label
         unselectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.normal,
           fontSize: 15,
         ),
-
         items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(
-            // FIX: Removed hardcoded color
-            icon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            // FIX: Removed hardcoded color
             icon: Icon(Icons.door_sliding),
             label: 'Rooms',
           ),
-          BottomNavigationBarItem(
-            // FIX: Removed hardcoded color
-            icon: Icon(Icons.history),
-            label: 'History',
-          ),
-          BottomNavigationBarItem(
-            // FIX: Removed hardcoded color
-            icon: Icon(Icons.person),
-            label: 'Account',
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
         ],
       ),
     );

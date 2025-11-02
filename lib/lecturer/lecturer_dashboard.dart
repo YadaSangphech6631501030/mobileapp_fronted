@@ -139,11 +139,11 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       case 'Available':
         return Colors.green.shade600;
       case 'Pending':
-        return Colors.orange.shade700;
+        return Color(0xFF44D0FF);
       case 'Disable':
         return Colors.red.shade600;
       case 'Reserved':
-        return Colors.blue.shade600;
+        return Color(0xFFEFAE20);
       default:
         return Colors.grey.shade600;
     }
@@ -155,18 +155,19 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       // 1. AppBar
       appBar: AppBar(
         title: const Text(
-          "Dashboard",
+          'Dashboard',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 24,
             fontWeight: FontWeight.bold,
+            fontSize: 24,
+            fontFamily: 'Roboto',
           ),
         ),
         backgroundColor: const Color(0xFF95C6C9),
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      backgroundColor: Colors.teal.shade50,
+      backgroundColor: const Color(0xFFF5F5F5),
       // 2. Body with RefreshIndicator to handle loading/error/data states
       body: RefreshIndicator(
         onRefresh: _fetchRooms, // Pull-to-refresh
@@ -244,13 +245,13 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
                 icon: Icons.calendar_month_outlined,
                 title: 'Reserved',
                 count: counts['reserved']!,
-                color: Colors.blue.shade400,
+                color: Color(0xFFEFAE20),
               ),
               _buildStatusCard(
                 icon: Icons.pending_actions_outlined,
                 title: 'Pending',
                 count: counts['pending']!,
-                color: Colors.yellow.shade700,
+                color: Color(0xFF44D0FF),
               ),
               _buildStatusCard(
                 icon: Icons.block_flipped,
@@ -294,12 +295,9 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     required Color color,
   }) {
     return Card(
-      elevation: 3,
-      shadowColor: Colors.black.withOpacity(0.3),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.black.withOpacity(0.5), width: 1.5),
-      ),
+      elevation: 2, // <-- CHANGED
+      // shadowColor and side removed for consistency
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       color: color,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -335,6 +333,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
   /// Helper Widget for the bottom room list cards
   Widget _buildRoomStatusCard(Room room) {
     return Card(
+      color: Colors.white,
       elevation: 2,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -345,18 +344,24 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
           children: [
             Text(
               room.roomName,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                fontSize: 16, // <-- CHANGED
+                fontWeight: FontWeight.bold, // <-- CHANGED
+              ),
             ),
             Row(
               children: [
                 const Text(
                   'Status: ',
-                  style: TextStyle(fontSize: 15, color: Colors.black54),
+                  style: TextStyle(
+                    fontSize: 14, // <-- CHANGED
+                    color: Colors.black54, // <-- CHANGED
+                  ),
                 ),
                 Text(
                   room.status,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 14, // <-- CHANGED
                     fontWeight: FontWeight.bold,
                     color: _getStatusColor(room.status),
                   ),
