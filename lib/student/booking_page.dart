@@ -86,10 +86,18 @@ class _BookingPageState extends State<BookingPage> {
 
   // --- NEW FUNCTION: To fetch time slots from the API ---
   Future<void> _fetchTimeSlots() async {
-    setState(() {
-      _isLoadingSlots = true;
-      _slotFetchError = null;
-    });
+    // Only show loading indicator on first load
+    // On refresh, the RefreshIndicator shows its own spinner
+    if (_isLoadingSlots) {
+      setState(() {
+        _slotFetchError = null;
+      });
+    } else {
+      setState(() {
+        _isLoadingSlots = true;
+        _slotFetchError = null;
+      });
+    }
 
     final String apiUrl = '$_baseUrl/rooms/${widget.room.roomId}/slots';
 
@@ -163,7 +171,7 @@ class _BookingPageState extends State<BookingPage> {
       case 'reserved':
         return const Color(0xFFEFAE20);
       case 'pending':
-        return  const Color(0xFF44D0FF);
+        return const Color(0xFF44D0FF);
       case 'free':
         return Colors.green;
       default:
@@ -285,7 +293,7 @@ class _BookingPageState extends State<BookingPage> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               // Style: Match your primary button
-              backgroundColor:  Colors.green,
+              backgroundColor: Colors.green,
             ),
             onPressed: _isBooking
                 ? null
@@ -349,10 +357,25 @@ class _BookingPageState extends State<BookingPage> {
 
     // 3. Empty State (Successful fetch, but no slots)
     if (timeSlots.isEmpty) {
-      return const Center(
-        child: Text(
-          'No time slots available for this room.',
-          style: TextStyle(fontSize: 16, color: Colors.grey),
+      // ✅ WRAPPED with RefreshIndicator
+      return RefreshIndicator(
+        onRefresh: _fetchTimeSlots,
+        child: ListView(
+          // Must be a scrollable view for refresh to work
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            // Use a SizedBox to roughly center the text
+            SizedBox(
+              height: MediaQuery.of(context).size.height * 0.5,
+              child: const Center(
+                child: Text(
+                  'No time slots available for this room.\nPull down to refresh.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 16, color: Colors.grey),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -362,141 +385,146 @@ class _BookingPageState extends State<BookingPage> {
     // <-- ADDED: Get current time string to compare -->
     final nowString = currentTime; // This is already in 'HH:mm' format
 
-    return SingleChildScrollView(
-      // <-- ADDED: To prevent overflow if many slots
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Date + Time
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              // Style: Use subtle shadow like template
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            margin: const EdgeInsets.symmetric(vertical: 6),
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.calendar_today, color: Colors.grey),
-                    const SizedBox(width: 8),
-                    Text(
-                      "Today: $currentDate",
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.access_time, color: Colors.grey),
-                    const SizedBox(width: 8),
-                    Text(
-                      "Time: $currentTime",
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Time Slots
-          ...slotKeys.map((slot) {
-            final slotId = timeSlots[slot]!;
-            // <-- CHANGED: Renamed to apiStatus -->
-            final apiStatus = timeSlotStatus[slotId] ?? 'free';
-            final index = slotKeys.indexOf(slot);
-            final isSelected = selectedSlotIndex == index;
-
-            // --- NEW LOGIC ADDED: Check if time slot is in the past ---
-            String displayStatus = apiStatus;
-            bool isPastTime = false;
-
-            try {
-              // Extract end time from "08:00 - 10:00"
-              final String endTimeString = slot.split(' - ')[1]; // "10:00"
-
-              // Compare currentTime ("HH:mm") with endTimeString ("HH:mm")
-              // String comparison works correctly for "HH:mm" format
-              if (nowString.compareTo(endTimeString) > 0) {
-                isPastTime = true;
-              }
-            } catch (e) {
-              // Fallback in case string parsing fails, don't disable
-              debugPrint("Error parsing time slot: $e");
-            }
-
-            // If the slot is 'free' but the time is past, set status to 'disable'
-            if (isPastTime && apiStatus.toLowerCase() == 'free') {
-              displayStatus = 'disable';
-            }
-
-            // Final check for tappable state
-            final bool canTap = displayStatus.toLowerCase() == 'free';
-            // --- END OF NEW LOGIC ---
-
-            return Card(
-              shape: RoundedRectangleBorder(
+    // ✅ WRAPPED with RefreshIndicator
+    return RefreshIndicator(
+      onRefresh: _fetchTimeSlots, // <-- The function to call on refresh
+      child: SingleChildScrollView(
+        // ✅ Ensures pull-to-refresh works even if list is short
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Date + Time
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                // Style: Show selection with border
-                side: BorderSide(
-                  color: isSelected
-                      ? const Color(0xFF587A7A)
-                      : Colors.transparent,
-                  width: 3,
-                ),
+                // Style: Use subtle shadow like template
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-              // <-- CHANGED: Use displayStatus for color -->
-              color: getStatusColor(displayStatus),
               margin: const EdgeInsets.symmetric(vertical: 6),
-              child: ListTile(
-                title: Text(
-                  slot,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white,
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.calendar_today, color: Colors.grey),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Today: $currentDate",
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ],
                   ),
-                ),
-                trailing: Text(
-                  // <-- CHANGED: Use displayStatus for text -->
-                  displayStatus.toUpperCase(),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.access_time, color: Colors.grey),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Time: $currentTime",
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ],
                   ),
-                ),
-                // <-- CHANGED: Use canTap for onTap logic -->
-                onTap: !canTap
-                    ? null
-                    : () {
-                        setState(() {
-                          if (selectedSlotIndex == index) {
-                            selectedSlotIndex = -1;
-                            bookedSlots = 0;
-                          } else {
-                            selectedSlotIndex = index;
-                            bookedSlots = 1;
-                          }
-                        });
-                      },
+                ],
               ),
-            );
-          }).toList(),
-          const SizedBox(height: 150), // <-- Space for the bottom sheet
-        ],
+            ),
+            const SizedBox(height: 10),
+
+            // Time Slots
+            ...slotKeys.map((slot) {
+              final slotId = timeSlots[slot]!;
+              // <-- CHANGED: Renamed to apiStatus -->
+              final apiStatus = timeSlotStatus[slotId] ?? 'free';
+              final index = slotKeys.indexOf(slot);
+              final isSelected = selectedSlotIndex == index;
+
+              // --- NEW LOGIC ADDED: Check if time slot is in the past ---
+              String displayStatus = apiStatus;
+              bool isPastTime = false;
+
+              try {
+                // Extract end time from "08:00 - 10:00"
+                final String endTimeString = slot.split(' - ')[1]; // "10:00"
+
+                // Compare currentTime ("HH:mm") with endTimeString ("HH:mm")
+                // String comparison works correctly for "HH:mm" format
+                if (nowString.compareTo(endTimeString) > 0) {
+                  isPastTime = true;
+                }
+              } catch (e) {
+                // Fallback in case string parsing fails, don't disable
+                debugPrint("Error parsing time slot: $e");
+              }
+
+              // If the slot is 'free' but the time is past, set status to 'disable'
+              if (isPastTime && apiStatus.toLowerCase() == 'free') {
+                displayStatus = 'disable';
+              }
+
+              // Final check for tappable state
+              final bool canTap = displayStatus.toLowerCase() == 'free';
+              // --- END OF NEW LOGIC ---
+
+              return Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  // Style: Show selection with border
+                  side: BorderSide(
+                    color: isSelected
+                        ? const Color(0xFF587A7A)
+                        : Colors.transparent,
+                    width: 3,
+                  ),
+                ),
+                // <-- CHANGED: Use displayStatus for color -->
+                color: getStatusColor(displayStatus),
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                child: ListTile(
+                  title: Text(
+                    slot,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
+                  ),
+                  trailing: Text(
+                    // <-- CHANGED: Use displayStatus for text -->
+                    displayStatus.toUpperCase(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  // <-- CHANGED: Use canTap for onTap logic -->
+                  onTap: !canTap
+                      ? null
+                      : () {
+                          setState(() {
+                            if (selectedSlotIndex == index) {
+                              selectedSlotIndex = -1;
+                              bookedSlots = 0;
+                            } else {
+                              selectedSlotIndex = index;
+                              bookedSlots = 1;
+                            }
+                          });
+                        },
+                ),
+              );
+            }).toList(),
+            const SizedBox(height: 150), // <-- Space for the bottom sheet
+          ],
+        ),
       ),
     );
   }
