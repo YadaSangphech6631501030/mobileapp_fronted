@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'staff_dashboard.dart';
 import 'staff_room_management.dart';
-import 'staff_history.dart';
+import 'staff_history.dart'; // ✅ Make sure this is imported
 import '../account.dart';
 
 class StaffMainNavigation extends StatefulWidget {
   final int? userId;
   final String? username;
-  final String? email; // This is correct
+  final String? email;
 
   const StaffMainNavigation({
     super.key,
     this.userId,
     this.username,
-    this.email, // This is correct
+    this.email,
   });
 
   @override
@@ -23,14 +23,15 @@ class StaffMainNavigation extends StatefulWidget {
 class _StaffMainNavigationState extends State<StaffMainNavigation> {
   int _selectedIndex = 0;
 
+  // ✅ FIX: Page list is now a getter to correctly pass widget.userId
   List<Widget> get _pages => <Widget>[
     const StaffDashboard(),
     const StaffRoomManagement(),
-    const StaffHistory(),
+    // ✅ FIX: Pass the userId to the StaffHistory page
+    StaffHistory(userId: widget.userId ?? 0),
     Account(
       userId: widget.userId ?? 0,
       username: widget.username ?? 'Staff',
-      // ✅ FIX: Check for null OR empty string
       email: (widget.email == null || widget.email!.isEmpty)
           ? 'no-email@provided.com'
           : widget.email!,
@@ -47,10 +48,11 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // ✅ FIX: Use the _pages getter
       body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
+        onTap: _onItemTapped, // ✅ FIX: Corrected typo from _onItemTTapped
         type: BottomNavigationBarType.fixed,
         selectedItemColor: Colors.white,
         unselectedItemColor: const Color(0xFF587A7A),

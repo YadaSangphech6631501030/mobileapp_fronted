@@ -1,40 +1,96 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 // 📘 หน้าแรก: แสดงรายชื่อห้องทั้งหมด
 class StaffHistory extends StatefulWidget {
-  const StaffHistory({super.key});
+  final int userId;
+
+  const StaffHistory({super.key, required this.userId});
 
   @override
   State<StaffHistory> createState() => _StaffHistoryState();
 }
 
 class _StaffHistoryState extends State<StaffHistory> {
-  final List<Map<String, String>> _rooms = [
-    {'room': 'Room 101', 'status': 'Disable'},
-    {'room': 'Room 102', 'status': 'Disable'},
-    {'room': 'Room 103', 'status': 'Disable'},
-    {'room': 'Room 104', 'status': 'Available'},
-    {'room': 'Room 105', 'status': 'Available'},
-    {'room': 'Room 106', 'status': 'Available'},
-  ];
-// asdasd
+  List<Map<String, dynamic>> _allRooms = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+  late String _baseUrl;
+
   final TextEditingController _searchController = TextEditingController();
-  List<Map<String, String>> _filteredRooms = [];
+  List<Map<String, dynamic>> _filteredRooms = [];
 
   @override
   void initState() {
     super.initState();
-    _filteredRooms = List.from(_rooms);
+    _setBaseUrlAndFetch();
     _searchController.addListener(_applyFilter);
+  }
+
+  /// Sets the base URL from .env and then fetches ALL rooms
+  void _setBaseUrlAndFetch() async {
+    String? hostIp = dotenv.env['HOST_IP'];
+    if (hostIp == null) {
+      print("HOST_IP not found in .env file. Using fallback 10.0.2.2");
+      _baseUrl = 'http://10.0.2.2:3000/api';
+    } else {
+      _baseUrl = 'http://$hostIp:3000/api';
+    }
+    _fetchRoomsWithHistory();
+  }
+
+  /// Fetches rooms + history count from the new shared endpoint
+  Future<void> _fetchRoomsWithHistory() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      // ✅ Calls the new shared backend endpoint with role='staff'
+      final uri = Uri.parse(
+        "$_baseUrl/history/rooms?role=staff&userId=${widget.userId}",
+      );
+      final response = await http.get(uri);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        setState(() {
+          _allRooms = data.cast<Map<String, dynamic>>();
+          _filteredRooms = List.from(_allRooms);
+        });
+      } else {
+        setState(() {
+          _errorMessage =
+              'Error ${response.statusCode}: ${json.decode(response.body)['error']}';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Failed to connect to server: $e';
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   void _applyFilter() {
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
-      _filteredRooms = _rooms
-          .where((r) => r['room']!.toLowerCase().contains(query))
+      _filteredRooms = _allRooms
+          .where((r) => r['room_name']!.toLowerCase().contains(query))
           .toList();
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -53,7 +109,6 @@ class _StaffHistoryState extends State<StaffHistory> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Search bar (เพิ่มไอคอนแว่น + ขอบดำ)
             TextField(
               controller: _searchController,
               decoration: InputDecoration(
@@ -80,39 +135,81 @@ class _StaffHistoryState extends State<StaffHistory> {
             ),
             const SizedBox(height: 10),
             Expanded(
-              child: ListView.builder(
-                itemCount: _filteredRooms.length,
-                itemBuilder: (context, index) {
-                  final room = _filteredRooms[index];
-                  final available = room['status'] == 'Available';
-                  return Card(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: ListTile(
-                      title: Text(
-                        room['room']!,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        'Status: ${room['status']}',
-                        style: TextStyle(
-                          color: available ? Colors.green : Colors.red,
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _errorMessage != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Text(
+                          _errorMessage!,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 16,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
                       ),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                RoomHistoryDetail(roomName: room['room']!),
+                    )
+                  : _filteredRooms.isEmpty
+                  ? Center(
+                      child: Text(
+                        _allRooms.isEmpty
+                            ? 'No rooms found.'
+                            : 'No rooms match your search.',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _filteredRooms.length,
+                      itemBuilder: (context, index) {
+                        final room = _filteredRooms[index];
+                        final bool available = room['status'] == 'Available';
+                        // ✅ GET THE COUNT
+                        final int historyCount =
+                            int.tryParse(room['history_count'].toString()) ?? 0;
+
+                        return Card(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: ListTile(
+                            title: Text(
+                              room['room_name']!,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            // ✅ FIX: Show the history count in the subtitle
+                            subtitle: Text(
+                              'History: $historyCount',
+                              style: TextStyle(
+                                color: historyCount > 0
+                                    ? Colors.black54
+                                    : Colors.grey,
+                              ),
+                            ),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => RoomHistoryDetail(
+                                    roomName: room['room_name']!,
+                                    roomId: room['room_id'],
+                                    userId: widget.userId, // Pass staff ID
+                                    role: 'staff', // Pass staff role
+                                    baseUrl: _baseUrl,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         );
                       },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -121,65 +218,104 @@ class _StaffHistoryState extends State<StaffHistory> {
   }
 }
 
+// 📘 หน้ารายละเอียด: แสดงประวัติของห้องนั้นๆ
 class RoomHistoryDetail extends StatefulWidget {
   final String roomName;
-  const RoomHistoryDetail({super.key, required this.roomName});
+  final int roomId;
+  final int userId;
+  final String role; // 'staff' or 'lecturer'
+  final String baseUrl;
+
+  const RoomHistoryDetail({
+    super.key,
+    required this.roomName,
+    required this.roomId,
+    required this.userId,
+    required this.role,
+    required this.baseUrl,
+  });
 
   @override
   State<RoomHistoryDetail> createState() => _RoomHistoryDetailState();
 }
 
 class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
-  final List<Map<String, String>> _allHistory = [
-    {
-      'room': 'Room 101',
-      'date': '2 Oct 2025',
-      'time': '10:00 - 12:00',
-      'status': 'Approved',
-      'approver': 'Sittichai',
-      'note': '',
-    },
-    {
-      'room': 'Room 101',
-      'date': '3 Oct 2025',
-      'time': '13:00 - 15:00',
-      'status': 'Approved',
-      'approver': 'Surapong',
-      'note': '',
-    },
-    {
-      'room': 'Room 101',
-      'date': '4 Oct 2025',
-      'time': '15:00 - 17:00',
-      'status': 'Reject',
-      'approver': 'Sittichai',
-      'note': 'Room maintenance',
-    },
-  ];
+  List<Map<String, dynamic>> _allHistory = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
-  List<Map<String, String>> _filteredHistory = [];
+  List<Map<String, dynamic>> _filteredHistory = [];
   final TextEditingController _searchController = TextEditingController();
   String _selectedTimeSlot = 'All';
 
   @override
   void initState() {
     super.initState();
-    _filteredHistory = _allHistory
-        .where((h) => h['room'] == widget.roomName)
-        .toList();
+    _fetchRoomHistory();
     _searchController.addListener(_applyFilters);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Fetches the history for THIS specific room using the new route
+  Future<void> _fetchRoomHistory() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      // ✅ Calls the new single endpoint
+      final uri = Uri.parse(
+        "${widget.baseUrl}/rooms/${widget.roomId}/history?role=${widget.role}&userId=${widget.userId}",
+      );
+      final response = await http.get(uri);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        setState(() {
+          _allHistory = data.cast<Map<String, dynamic>>();
+          _filteredHistory = List.from(_allHistory);
+        });
+      } else {
+        setState(() {
+          _errorMessage =
+              'Error ${response.statusCode}: ${json.decode(response.body)['error']}';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Failed to connect to server: $e';
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   void _applyFilters() {
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
       _filteredHistory = _allHistory.where((h) {
-        final matchRoom = h['room'] == widget.roomName;
-        final matchApprover =
-            query.isEmpty || h['approver']!.toLowerCase().contains(query);
+        // Use 'approver_name' for staff, 'student_name' for lecturer
+        final String nameToSearch =
+            (widget.role == 'staff' ? h['approver_name'] : h['student_name'])
+                as String? ??
+            '';
+
+        final time = h['time_period'] as String? ?? '';
+
+        final matchSearch =
+            query.isEmpty || nameToSearch.toLowerCase().contains(query);
         final matchTime =
-            _selectedTimeSlot == 'All' || h['time'] == _selectedTimeSlot;
-        return matchRoom && matchApprover && matchTime;
+            _selectedTimeSlot == 'All' || time == _selectedTimeSlot;
+
+        return matchSearch && matchTime;
       }).toList();
     });
   }
@@ -194,10 +330,10 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
           children:
               [
                 'All',
-                '08:00 - 10:00',
-                '10:00 - 12:00',
-                '13:00 - 15:00',
-                '15:00 - 17:00',
+                '08:00-10:00',
+                '10:00-12:00',
+                '13:00-15:00',
+                '15:00-17:00',
               ].map((time) {
                 return RadioListTile<String>(
                   value: time,
@@ -235,34 +371,36 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
 
   @override
   Widget build(BuildContext context) {
+    // Change hint text based on role
+    final String searchHint = widget.role == 'staff'
+        ? 'Search by approver'
+        : 'Search by student';
+
     return Scaffold(
-      //  AppBar: สีเหมือนหน้าแรก + title เดียวกัน + ลูกศรสีดำ
       appBar: AppBar(
         backgroundColor: const Color(0xFF8FBCBB),
         title: Text(
-          'History of ${widget.roomName}', // ✅ แสดงชื่อห้องที่กดเข้ามา
+          'History of ${widget.roomName}',
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.white,
           ),
         ),
-        iconTheme: const IconThemeData(color: Colors.black), // ✅ ลูกศรสีดำ
+        iconTheme: const IconThemeData(color: Colors.black),
         elevation: 0,
       ),
-
       body: Container(
         color: const Color(0xFFF2F6F6),
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            //  Search +  Filter
             Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
-                      hintText: 'Search by approver name',
+                      hintText: searchHint,
                       prefixIcon: const Icon(Icons.search),
                       filled: true,
                       fillColor: Colors.white,
@@ -289,11 +427,6 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
                 ),
                 const SizedBox(width: 10),
                 Container(
-                  // decoration: BoxDecoration(
-                  //   color: Colors.white,
-                  //   borderRadius: BorderRadius.circular(10),
-                  //   border: Border.all(color: Colors.black87, width: 1.2),
-                  // ),
                   child: IconButton(
                     icon: const Icon(Icons.access_time),
                     onPressed: _openTimeFilterDialog,
@@ -303,49 +436,101 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
             ),
             const SizedBox(height: 10),
 
-            // 🗂️ รายการประวัติ
             Expanded(
-              child: ListView.builder(
-                itemCount: _filteredHistory.length,
-                itemBuilder: (context, index) {
-                  final it = _filteredHistory[index];
-                  final approved = it['status'] == 'Approved';
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 6),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _line('Date', it['date']!),
-                          _line('Time', it['time']!),
-                          Row(
-                            children: [
-                              const Text(
-                                'Status: ',
-                                style: TextStyle(fontSize: 12.5),
-                              ),
-                              Text(
-                                it['status']!,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: approved ? Colors.green : Colors.red,
-                                ),
-                              ),
-                            ],
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _errorMessage != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Text(
+                          _errorMessage!,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 16,
                           ),
-                          _line('Approver', it['approver']!),
-                          if (it['note']!.isNotEmpty)
-                            _line('Note', it['note']!),
-                        ],
+                          textAlign: TextAlign.center,
+                        ),
                       ),
+                    )
+                  : _filteredHistory.isEmpty
+                  ? Center(
+                      child: Text(
+                        _allHistory.isEmpty
+                            ? 'No history found for this room.'
+                            : 'No history found for these filters.',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _filteredHistory.length,
+                      itemBuilder: (context, index) {
+                        final it = _filteredHistory[index];
+                        final String status =
+                            it['status'] as String? ?? 'pending';
+
+                        Color statusColor;
+                        String statusText;
+                        if (status == 'approved') {
+                          statusColor = Colors.green;
+                          statusText = 'Approved';
+                        } else if (status == 'rejected') {
+                          statusColor = Colors.red;
+                          statusText = 'Reject';
+                        } else {
+                          statusColor = Colors.orange;
+                          statusText = 'Pending';
+                        }
+
+                        final String date = DateTime.parse(
+                          it['booking_date'],
+                        ).toIso8601String().split('T')[0];
+                        final String note = it['reason'] as String? ?? '';
+                        final String student =
+                            it['student_name'] as String? ?? 'N/A';
+
+                        final String? approver = it['approver_name'] as String?;
+
+                        return Card(
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _line('Date', date),
+                                _line('Time', it['time_period'] ?? 'N/A'),
+                                Row(
+                                  children: [
+                                    const Text(
+                                      'Status: ',
+                                      style: TextStyle(fontSize: 12.5),
+                                    ),
+                                    Text(
+                                      statusText,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: statusColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                _line('Student', student),
+                                if (widget.role == 'staff' && approver != null)
+                                  _line('Approver', approver),
+                                if (note.isNotEmpty) _line('Note', note),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),

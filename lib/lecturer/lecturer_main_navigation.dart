@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'lecturer_dashboard.dart';
 import 'check_request.dart';
-import 'lecturer_history.dart'; // ✅ Make sure this is imported
+import 'lecturer_history.dart';
 import '../account.dart';
 
 class LecturerMainNavigation extends StatefulWidget {
