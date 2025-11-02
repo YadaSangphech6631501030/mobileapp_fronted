@@ -26,8 +26,8 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
   // ✅ FIX: Page list is now a getter to correctly pass widget.userId
   List<Widget> get _pages => <Widget>[
     const StaffDashboard(),
-    const StaffRoomManagement(),
-    // ✅ FIX: Pass the userId to the StaffHistory page
+    // ✅ FIX: Removed extra comma
+    StaffRoomManagement(userId: widget.userId ?? 0),
     StaffHistory(userId: widget.userId ?? 0),
     Account(
       userId: widget.userId ?? 0,
@@ -52,19 +52,23 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
       body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: _onItemTapped, // ✅ FIX: Corrected typo from _onItemTTapped
+        onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
         selectedItemColor: Colors.white,
         unselectedItemColor: const Color(0xFF587A7A),
         backgroundColor: const Color(0xFF95C6C9),
+
+        // Style: Set bold for selected label
         selectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 15,
         ),
+        // Style: Set normal for unselected label
         unselectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.normal,
           fontSize: 15,
         ),
+
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(

@@ -31,7 +31,10 @@ class Room {
 
 // --- Main Widget ---
 class StaffRoomManagement extends StatefulWidget {
-  const StaffRoomManagement({super.key});
+  // ✅ 1. Added userId to accept it from the navigation page
+  final int userId;
+
+  const StaffRoomManagement({super.key, required this.userId});
 
   @override
   State<StaffRoomManagement> createState() => _StaffRoomManagementState();
@@ -121,8 +124,8 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                   ? description
                   : null,
               'status': status,
-              'created_by':
-                  null, // You may want to pass the actual staff ID here
+              // ✅ 2. Send the staff's userId (received from the widget)
+              'created_by': widget.userId,
             }),
           )
           .timeout(const Duration(seconds: 10));
@@ -203,28 +206,19 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   void _showErrorSnackbar(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        // Style: Match template's error color
-        backgroundColor: Colors.redAccent,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
     );
   }
 
   void _showSuccessSnackbar(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        // Style: Match template's success color
-        backgroundColor: Colors.green,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.green),
     );
   }
 
   // --- Status Color Helper ---
   Color _getStatusColor(String status) {
-    // Style: Match template's status colors
     return status.toLowerCase() == 'available'
         ? Colors.green
         : Colors.redAccent;
@@ -234,11 +228,9 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Style: Match template's background color
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: _buildAppBar(),
       body: Padding(
-        // Style: Add main padding
         padding: const EdgeInsets.all(10.0),
         child: Column(
           children: [
@@ -258,12 +250,10 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      // Style: Match template's AppBar color
       backgroundColor: const Color(0xFF95C6C9),
       elevation: 0,
       title: const Text(
         'Room Management',
-        // Style: Match template's AppBar title
         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
       ),
       iconTheme: const IconThemeData(color: Colors.white),
@@ -275,7 +265,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
       children: [
         Expanded(
           child: TextField(
-            // Style: Match template's search bar
             decoration: InputDecoration(
               hintText: "Search room",
               prefixIcon: const Icon(Icons.search),
@@ -293,7 +282,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
           ),
         ),
         const SizedBox(width: 8),
-        // Style: Match template's primary button color
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF587A7A),
@@ -314,7 +302,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
 
     if (_error != null) {
-      // Style: Match template's error message block
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -343,7 +330,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     }).toList();
 
     if (filteredRooms.isEmpty) {
-      // Style: Match template's empty state message
       return const Center(
         child: Text(
           'No rooms found.',
@@ -353,7 +339,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     }
 
     return ListView.builder(
-      // Remove padding from here, it's on the body
       itemCount: filteredRooms.length,
       itemBuilder: (context, index) {
         final room = filteredRooms[index];
@@ -361,7 +346,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
             room.roomDescription != null && room.roomDescription!.isNotEmpty;
 
         return Card(
-          // Style: Match template's card style
           elevation: 3,
           margin: const EdgeInsets.symmetric(vertical: 6),
           color: Colors.white,
@@ -372,7 +356,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
             isThreeLine: hasDescription,
             title: Text(
               room.roomName,
-              // Style: Match template's title text
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             subtitle: Column(
@@ -383,7 +366,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                     padding: const EdgeInsets.only(top: 4.0, bottom: 4.0),
                     child: Text(
                       room.roomDescription!,
-                      // Style: Match template's subtitle text
                       style: const TextStyle(
                         fontSize: 14,
                         color: Colors.black54,
@@ -394,7 +376,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                   ),
                 Text(
                   "Status: ${room.status}",
-                  // Style: Match template's status text
                   style: TextStyle(
                     color: _getStatusColor(room.status),
                     fontWeight: FontWeight.w500,
@@ -426,7 +407,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
 
   // Helper for dialog text fields
   InputDecoration _dialogTextFieldDecoration(String label) {
-    // Style: Match template's search bar style (filled, no border)
     return InputDecoration(
       labelText: label,
       filled: true,
@@ -457,7 +437,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              // Style: Match template's dialog shape
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -501,13 +480,11 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
               ),
               actions: [
                 TextButton(
-                  // Style: Match template's muted cancel button
                   style: TextButton.styleFrom(foregroundColor: Colors.grey),
                   onPressed: () => Navigator.pop(context),
                   child: const Text("Cancel"),
                 ),
                 ElevatedButton(
-                  // Style: Match template's primary action button
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF587A7A),
                     foregroundColor: Colors.white,
@@ -546,7 +523,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          // Style: Match template's dialog shape
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -556,13 +532,11 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
           ),
           actions: [
             TextButton(
-              // Style: Match template's muted cancel button
               style: TextButton.styleFrom(foregroundColor: Colors.grey),
               onPressed: () => Navigator.pop(context),
               child: const Text("Cancel"),
             ),
             ElevatedButton(
-              // Style: Match template's destructive action button
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.redAccent,
                 foregroundColor: Colors.white,
