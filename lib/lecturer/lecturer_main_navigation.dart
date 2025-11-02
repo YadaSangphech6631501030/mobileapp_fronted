@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'lecturer_dashboard.dart';
-import 'check_request.dart'; // ✅ Import the correct page
-import 'lecturer_history.dart';
+import 'check_request.dart';
+import 'lecturer_history.dart'; // ✅ Make sure this is imported
 import '../account.dart';
 
 class LecturerMainNavigation extends StatefulWidget {
@@ -23,12 +23,10 @@ class LecturerMainNavigation extends StatefulWidget {
 class _LecturerMainNavigationState extends State<LecturerMainNavigation> {
   int _selectedIndex = 0;
 
-  // ✅ Page list is now in a getter and uses widget properties
   List<Widget> get _pages => <Widget>[
     const LecturerDashboard(),
-    // ✅ Replaced placeholder with the actual CheckRequest page
     CheckRequest(userId: widget.userId ?? 0, role: 'lecturer'),
-    const LecturerHistory(),
+    LecturerHistory(userId: widget.userId ?? 0),
     Account(
       userId: widget.userId ?? 0,
       username: widget.username ?? 'Lecturer',
