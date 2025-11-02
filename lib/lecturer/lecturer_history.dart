@@ -10,9 +10,6 @@ class _LecturerHistoryState extends State<LecturerHistory> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchText = '';
 
-  // -------- Mock data (group by room) --------
-  // - Approved => ไม่มี note
-  // - Reject   => มี note
   final List<Map<String, dynamic>> _rooms = [
     {
       'room': 'Room 101',
@@ -92,14 +89,6 @@ class _LecturerHistoryState extends State<LecturerHistory> {
                   borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(color: Colors.black12),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Colors.black12),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Colors.black45),
-                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -147,7 +136,6 @@ class _LecturerHistoryState extends State<LecturerHistory> {
   }
 }
 
-/// ============== Room Detail ==============
 class _RoomDetailPage extends StatefulWidget {
   final String roomName;
   final List<Map<String, String>> allBookings;
@@ -160,6 +148,7 @@ class _RoomDetailPage extends StatefulWidget {
 }
 
 class _RoomDetailPageState extends State<_RoomDetailPage> {
+
   static const List<String> _fixedTimeChoices = <String>[
     'All',
     '08:00 - 10:00',
@@ -168,8 +157,8 @@ class _RoomDetailPageState extends State<_RoomDetailPage> {
     '15:00 - 17:00',
   ];
 
-  String _timeFilter = 'All'; // ค่าเริ่มต้น
-
+  String _timeFilter = 'All'; 
+ 
   List<Map<String, String>> get _filteredBookings {
     if (_timeFilter == 'All') return widget.allBookings;
     return widget.allBookings.where((b) => b['time'] == _timeFilter).toList();
@@ -182,7 +171,9 @@ class _RoomDetailPageState extends State<_RoomDetailPage> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           title: const Text('Filter by time slot'),
           content: SizedBox(
             width: double.maxFinite,
@@ -239,7 +230,7 @@ class _RoomDetailPageState extends State<_RoomDetailPage> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Header: “All times / <ช่วงเวลา>” + ไอคอนนาฬิกา
+          
             Row(
               children: [
                 Expanded(
@@ -262,7 +253,7 @@ class _RoomDetailPageState extends State<_RoomDetailPage> {
             ),
             const SizedBox(height: 8),
 
-            // รายการ booking พร้อมไอคอนแต่ละบรรทัด
+       
             Expanded(
               child: filtered.isEmpty
                   ? const Center(child: Text('No bookings found.'))
@@ -271,9 +262,6 @@ class _RoomDetailPageState extends State<_RoomDetailPage> {
                       itemBuilder: (context, i) {
                         final it = filtered[i];
                         final approved = it['status'] == 'Approved';
-                        final statusColor =
-                            approved ? Colors.green[700] : Colors.red[700];
-
                         return Card(
                           margin: const EdgeInsets.symmetric(vertical: 6),
                           shape: RoundedRectangleBorder(
@@ -286,19 +274,28 @@ class _RoomDetailPageState extends State<_RoomDetailPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _infoRow(Icons.calendar_today, 'Date', it['date']!),
-                                const SizedBox(height: 6),
-                                _infoRow(Icons.access_time, 'Time', it['time']!),
-                                const SizedBox(height: 6),
-                                _infoRow(Icons.verified, 'Status', it['status']!,
-                                    valueColor: statusColor),
-                                const SizedBox(height: 6),
-                                _infoRow(Icons.person, 'Student', it['student']!),
+                                _line('Date', it['date']!),
+                                _line('Time', it['time']!),
+                                Row(
+                                  children: [
+                                    const Text('Status: ',
+                                        style: TextStyle(fontSize: 12.5)),
+                                    Text(
+                                      it['status']!,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: approved
+                                            ? Colors.green[700]
+                                            : Colors.red[700],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                _line('Student', it['student']!),
                                 if (!approved &&
-                                    (it['note']?.isNotEmpty ?? false)) ...[
-                                  const SizedBox(height: 6),
-                                  _infoRow(Icons.notes, 'Note', it['note']!),
-                                ],
+                                    (it['note']?.isNotEmpty ?? false))
+                                  _line('Note', it['note']!),
                               ],
                             ),
                           ),
@@ -312,29 +309,13 @@ class _RoomDetailPageState extends State<_RoomDetailPage> {
     );
   }
 
-  /// แถวข้อมูลสไตล์ “ไอคอน + ตัวหนา label + ค่า”
-  Widget _infoRow(IconData icon, String label, String value,
-      {Color? valueColor}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 18, color: const Color(0xFF587A7A)),
-        const SizedBox(width: 8),
-        Text(
-          '$label: ',
-          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: TextStyle(
-              fontSize: 13.5,
-              color: valueColor ?? Colors.black87,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
+  Widget _line(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Text(
+        '$label: $value',
+        style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+      ),
     );
   }
 }
