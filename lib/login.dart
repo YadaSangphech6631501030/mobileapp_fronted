@@ -120,9 +120,9 @@ class _LoginState extends State<Login> {
       } else {
         debugPrint('Login: server responded ${response.statusCode}');
         debugPrint('Login: response body: ${response.body}');
-        final data = json.decode(response.body);
+
         setState(() {
-          errorMessage = data['error'] ?? "Invalid username or password.";
+          errorMessage = "Invalid username or password.";
         });
       }
     } on TimeoutException catch (_) {
