@@ -143,10 +143,10 @@ class _StudentHistoryState extends State<StudentHistory> {
   @override
   Widget build(BuildContext context) {
     final filtered = _allHistory.where((item) {
-      // ✅ FIX: Cast 'approver' to String for toLowerCase()
+      // ✅ FIX: Changed this to search by 'room'
       final okSearch =
           _searchText.isEmpty ||
-          (item['approver'] as String).toLowerCase().contains(
+          (item['room'] as String).toLowerCase().contains(
             _searchText.toLowerCase(),
           );
       final okDate = _filterDateStr == null || item['date'] == _filterDateStr;
@@ -176,7 +176,8 @@ class _StudentHistoryState extends State<StudentHistory> {
                     controller: _searchCtrl,
                     style: const TextStyle(fontSize: 15),
                     decoration: InputDecoration(
-                      hintText: 'Search by approver name',
+                      // ✅ FIX: Changed hint text
+                      hintText: 'Search by room name',
                       hintStyle: TextStyle(color: Colors.grey.shade500),
                       prefixIcon: const Icon(
                         Icons.search,
