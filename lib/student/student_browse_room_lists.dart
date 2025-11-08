@@ -54,8 +54,16 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
 
   Future<void> _fetchRooms() async {
     try {
+      // Set loading state only if list isn't already populated
+      // This allows the "Try Again" button to show a spinner,
+      // while pull-to-refresh uses its own indicator.
+      if (_allRooms.isEmpty) {
+        setState(() {
+          _isLoading = true;
+        });
+      }
+      // Always clear previous error on a new fetch
       setState(() {
-        _isLoading = true;
         _errorMessage = null;
       });
 
@@ -66,20 +74,17 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
         final List<Room> loadedRooms = roomFromJson(response.body);
         setState(() {
           _allRooms = loadedRooms;
-          _isLoading = false;
         });
       } else {
         setState(() {
           _errorMessage =
               'Failed to load rooms (Status Code: ${response.statusCode})';
-          _isLoading = false;
         });
       }
     } on SocketException {
       setState(() {
         _errorMessage =
             'Network error. Please check your connection and the IP address.';
-        _isLoading = false;
       });
     } catch (e) {
       // Catch FormatException specifically if JSON parsing fails
@@ -87,14 +92,17 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
         setState(() {
           _errorMessage =
               'Failed to parse server response. Check server data format.';
-          _isLoading = false;
         });
       } else {
         setState(() {
           _errorMessage = 'An unexpected error occurred: $e';
-          _isLoading = false;
         });
       }
+    } finally {
+      // Always set loading to false when fetch completes or fails
+      setState(() {
+        _isLoading = false;
+      });
     }
   }
 
@@ -194,44 +202,61 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    // --- MODIFICATION 1: Removed the _isLoading check from here ---
+    // It is now handled in the main build method to allow RefreshIndicator
+    // to work correctly.
 
     if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.red, fontSize: 16),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _fetchRooms,
-                child: const Text('Try Again'),
-              ),
-            ],
+      // --- MODIFICATION 2: Wrap error message in a ListView ---
+      // This makes the error screen pull-to-refreshable.
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Container(
+            height: MediaQuery.of(context).size.height * 0.5, // Give it space
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  _errorMessage!,
+                  style: const TextStyle(color: Colors.red, fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: _fetchRooms, // "Try Again" still works
+                  child: const Text('Try Again'),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       );
     }
 
     final filteredRooms = _getFilteredRooms();
 
     if (filteredRooms.isEmpty) {
-      return const Center(
-        child: Text(
-          'No rooms found.',
-          style: TextStyle(fontSize: 16, color: Colors.grey),
-        ),
+      // --- MODIFICATION 3: Wrap empty message in a ListView ---
+      // This makes the "No rooms" screen pull-to-refreshable.
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Container(
+            height: MediaQuery.of(context).size.height * 0.5, // Give it space
+            child: const Center(
+              child: Text(
+                'No rooms found.',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            ),
+          ),
+        ],
       );
     }
 
+    // This is the standard list view when data is available
     return ListView.builder(
       itemCount: filteredRooms.length,
       itemBuilder: (context, index) {
@@ -425,14 +450,20 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
 
             const SizedBox(height: 8),
 
-            // Room List
-            Expanded(child: _buildBody()),
+            // --- MODIFICATION 4: Added RefreshIndicator logic ---
+            Expanded(
+              child: (_isLoading && _allRooms.isEmpty)
+                  ? const Center(
+                      child: CircularProgressIndicator(),
+                    ) // Initial load
+                  : RefreshIndicator(
+                      onRefresh: _fetchRooms, // Handle pull-to-refresh
+                      child: _buildBody(), // Build the list/error/empty content
+                    ),
+            ),
           ],
         ),
       ),
     );
   }
 }
-
-// --- FIX 2: DELETED the duplicate Room class and helper functions ---
-// (Make sure roomFromJson is correctly imported or defined in models/room_model.dart)
