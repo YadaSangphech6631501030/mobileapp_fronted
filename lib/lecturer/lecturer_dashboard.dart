@@ -1,16 +1,62 @@
-// lib/staff/staff_dashboard.dart
 
-import 'dart:async'; // Import for Timer
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-// Import your new shared model
-// The '../' goes up one directory from 'staff' to 'lib'
-import '../models/room_model.dart';
+const String _fontFamily = 'Roboto'; 
 
-class LecturerDashboard extends StatefulWidget {
+//Time slot
+class TimeSlot {
+  final int slotId;
+  final String timePeriod;
+  final String status; 
+
+  TimeSlot({
+    required this.slotId,
+    required this.timePeriod,
+    required this.status,
+  });
+
+  factory TimeSlot.fromJson(Map<String, dynamic> json) {
+    return TimeSlot(
+      slotId: json['slot_id'] as int,
+      timePeriod: json['time_period'] as String,
+      status: json['status'] as String,
+    );
+  }
+}
+
+class Room {
+  final int roomId;
+  final String roomName;
+  final String status; 
+  final List<TimeSlot> timeSlots; 
+
+  Room({
+    required this.roomId,
+    required this.roomName,
+    required this.status,
+    required this.timeSlots,
+  });
+
+  factory Room.fromJson(Map<String, dynamic> json) {
+    var slotsFromJson = json['timeSlots'] as List;
+    List<TimeSlot> slotList = slotsFromJson
+        .map((slotJson) => TimeSlot.fromJson(slotJson))
+        .toList();
+
+    return Room(
+      roomId: json['room_id'] as int,
+      roomName: json['roomName'] as String, 
+      status: json['status'] as String,
+      timeSlots: slotList,
+    );
+  }
+}
+
+class LecturerDashboard extends StatefulWidget { 
   const LecturerDashboard({super.key});
 
   @override
@@ -18,10 +64,8 @@ class LecturerDashboard extends StatefulWidget {
 }
 
 class _LecturerDashboardState extends State<LecturerDashboard> {
-  // --- API URL UPDATED WITH YOUR IP ---
-  final String _apiUrl = "http://${dotenv.env['HOST_IP']}:3000/api/rooms";
+  final String _apiUrl = "http://${dotenv.env['HOST_IP']}:3000/api/rooms/all-slots-today";
 
-  // State variables to replace the FutureBuilder
   List<Room> _rooms = [];
   bool _isLoading = true;
   String? _error;
@@ -30,33 +74,26 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
   @override
   void initState() {
     super.initState();
-    // Fetch data when the widget is first created
     _fetchRooms();
-    // Start polling for real-time updates
     _startPolling();
   }
 
   @override
   void dispose() {
-    // Cancel the timer when the widget is removed
     _pollingTimer?.cancel();
     super.dispose();
   }
 
-  /// Starts a timer to fetch data every 15 seconds
   void _startPolling() {
-    _pollingTimer?.cancel(); // Cancel any existing timer
+    _pollingTimer?.cancel(); 
     _pollingTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
-      // Don't poll if a full-screen load is already in progress
       if (!_isLoading) {
         _fetchRooms(showLoadingSpinner: false);
       }
     });
   }
 
-  /// Fetches the list of rooms from your API
   Future<void> _fetchRooms({bool showLoadingSpinner = true}) async {
-    // Only show the full-screen spinner on initial load or pull-to-refresh
     if (showLoadingSpinner) {
       setState(() {
         _isLoading = true;
@@ -70,7 +107,6 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        // If the server returns a 200 OK response, parse the JSON.
         List<dynamic> jsonList = json.decode(response.body);
         if (mounted) {
           setState(() {
@@ -80,28 +116,22 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
           });
         }
       } else {
-        // If the server did not return a 200 OK response,
-        // throw an exception.
         throw Exception(
           'Failed to load rooms (Status code: ${response.statusCode})',
         );
       }
     } catch (e) {
-      // Handle errors (e.g., no internet, DNS error)
       if (mounted) {
         setState(() {
-          // Only show the full error screen on a manual load
           if (showLoadingSpinner) {
             _isLoading = false;
             _error = 'Failed to fetch rooms: $e';
           }
-          // If it's a background poll, just fail silently
         });
       }
     }
   }
 
-  /// Helper function to calculate status counts from the room list
   Map<String, int> _calculateStatusCounts(List<Room> rooms) {
     int free = 0;
     int reserved = 0;
@@ -109,19 +139,21 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     int disable = 0;
 
     for (var room in rooms) {
-      switch (room.status) {
-        case 'Available':
-          free++;
-          break;
-        case 'Reserved': // Assuming 'Reserved' is a possible status
-          reserved++;
-          break;
-        case 'Pending':
-          pending++;
-          break;
-        case 'Disable':
-          disable++;
-          break;
+      for (var slot in room.timeSlots) {
+        switch (slot.status) {
+          case 'Free':
+            free++;
+            break;
+          case 'Reserved':
+            reserved++;
+            break;
+          case 'Pending':
+            pending++;
+            break;
+          case 'Disable':
+            disable++;
+            break;
+        }
       }
     }
 
@@ -133,17 +165,18 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     };
   }
 
-  /// Helper function to get the color for a room's status
+  
   Color _getStatusColor(String status) {
     switch (status) {
+      case 'Free':
       case 'Available':
         return Colors.green.shade600;
       case 'Pending':
-        return Color(0xFF44D0FF);
+        return const Color(0xFF44D0FF);
       case 'Disable':
         return Colors.red.shade600;
       case 'Reserved':
-        return Color(0xFFEFAE20);
+        return const Color(0xFFEFAE20);
       default:
         return Colors.grey.shade600;
     }
@@ -151,16 +184,15 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme.apply(fontFamily: _fontFamily);
+
     return Scaffold(
-      // 1. AppBar
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Dashboard',
-          style: TextStyle(
+          style: textTheme.titleLarge!.copyWith( 
             color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w700,
           ),
         ),
         backgroundColor: const Color(0xFF95C6C9),
@@ -168,24 +200,19 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       backgroundColor: const Color(0xFFF5F5F5),
-      // 2. Body with RefreshIndicator to handle loading/error/data states
       body: RefreshIndicator(
-        onRefresh: _fetchRooms, // Pull-to-refresh
-        child: _buildBodyContent(),
+        onRefresh: _fetchRooms,
+        child: _buildBodyContent(textTheme), 
       ),
     );
   }
 
-  /// Builds the main body content based on the current state
-  Widget _buildBodyContent() {
-    // Loading State
+  Widget _buildBodyContent(TextTheme textTheme) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-
-    // Error State
+    
     if (_error != null) {
-      // Use a LayoutBuilder to ensure RefreshIndicator works even on error screen
       return LayoutBuilder(
         builder: (context, constraints) {
           return SingleChildScrollView(
@@ -198,7 +225,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
                   child: Text(
                     'Error fetching data:\n$_error',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.red),
+                    style: textTheme.bodyMedium!.copyWith(color: Colors.red),
                   ),
                 ),
               ),
@@ -208,19 +235,16 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       );
     }
 
-    // Data (Success) State
     if (_rooms.isEmpty) {
-      return const Center(child: Text('No rooms found.'));
+      return Center(child: Text('No rooms found.', style: textTheme.bodyLarge));
     }
 
     final counts = _calculateStatusCounts(_rooms);
-    return _buildDashboardBody(_rooms, counts);
+    return _buildDashboardBody(_rooms, counts, textTheme);
   }
 
-  /// Builds the main scrolling body once data is loaded
-  Widget _buildDashboardBody(List<Room> rooms, Map<String, int> counts) {
+  Widget _buildDashboardBody(List<Room> rooms, Map<String, int> counts, TextTheme textTheme) {
     return SingleChildScrollView(
-      // Added physics to ensure pull-to-refresh works even if content is short
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16.0),
       child: Column(
@@ -231,55 +255,57 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
             crossAxisCount: 2,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
-            shrinkWrap: true, // Important inside SingleChildScrollView
-            physics:
-                const NeverScrollableScrollPhysics(), // Disable grid scrolling
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
             children: [
               _buildStatusCard(
                 icon: Icons.groups_outlined,
-                title: 'Free',
+                title: 'Free', 
                 count: counts['free']!,
                 color: Colors.green.shade400,
+                textTheme: textTheme, 
               ),
               _buildStatusCard(
                 icon: Icons.calendar_month_outlined,
-                title: 'Reserved',
+                title: 'Reserved', 
                 count: counts['reserved']!,
-                color: Color(0xFFEFAE20),
+                color: const Color(0xFFEFAE20),
+                textTheme: textTheme, 
               ),
               _buildStatusCard(
                 icon: Icons.pending_actions_outlined,
                 title: 'Pending',
                 count: counts['pending']!,
-                color: Color(0xFF44D0FF),
+                color: const Color(0xFF44D0FF),
+                textTheme: textTheme, 
               ),
+              
               _buildStatusCard(
-                icon: Icons.block_flipped,
-                title: 'Disable',
-                count: counts['disable']!,
+                icon: Icons.block,
+                title: 'Disabled', 
+                count: counts['disable']!, 
                 color: Colors.red.shade400,
+                textTheme: textTheme, 
               ),
             ],
           ),
 
           const SizedBox(height: 24),
 
-          // --- Room List Header ---
-          const Text(
-            'Room Status',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          //show Room 
+          Text(
+            'Room',
+            style: textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
 
-          // --- Room List ---
           ListView.builder(
             itemCount: rooms.length,
-            shrinkWrap: true, // Important inside SingleChildScrollView
-            physics:
-                const NeverScrollableScrollPhysics(), // Disable list scrolling
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
             itemBuilder: (context, index) {
               final room = rooms[index];
-              return _buildRoomStatusCard(room);
+              return _buildRoomCardWithSlots(room, textTheme); 
             },
           ),
         ],
@@ -287,16 +313,107 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     );
   }
 
-  /// Helper Widget for the top grid cards
+  Widget _buildRoomCardWithSlots(Room room, TextTheme textTheme) {
+    Color roomHeaderColor = room.status == 'Disable' 
+        ? Colors.red.shade50 
+        : Colors.green.shade100;
+
+    return Card(
+      color: Colors.white,
+      elevation: 2,
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+  
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+              color: roomHeaderColor,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(10),
+                topRight: Radius.circular(10),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  room.roomName,
+                  style: textTheme.titleSmall!.copyWith( 
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+                
+              ],
+            ),
+          ),
+
+          // List of Time Slots
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: room.timeSlots.length,
+            itemBuilder: (context, index) {
+              return _buildTimeSlotRow(room.timeSlots[index], textTheme); 
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimeSlotRow(TimeSlot slot, TextTheme textTheme) {
+    String displayStatus = slot.status; 
+    
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Time Period
+          Text(
+            slot.timePeriod,
+            style: textTheme.bodyMedium!.copyWith( 
+              fontWeight: FontWeight.w500,
+              color: Colors.black,
+            ),
+          ),
+          // Status
+          Row(
+            children: [
+              Text(
+                'Status: ',
+                style: textTheme.bodySmall!.copyWith(
+                  color: Colors.black54,
+                ),
+              ),
+              Text(
+                displayStatus,
+                style: textTheme.bodySmall!.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: _getStatusColor(slot.status),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Widget _buildStatusCard 
   Widget _buildStatusCard({
     required IconData icon,
     required String title,
     required int count,
     required Color color,
+    required TextTheme textTheme, 
   }) {
     return Card(
-      elevation: 2, // <-- CHANGED
-      // shadowColor and side removed for consistency
+      elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       color: color,
       child: Padding(
@@ -309,64 +426,19 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
             const SizedBox(height: 8),
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+              textAlign: TextAlign.center,
+              style: textTheme.titleSmall!.copyWith( 
+                fontWeight: FontWeight.w600,
                 color: Colors.white,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               count.toString(),
-              style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
+              style: textTheme.headlineSmall!.copyWith( 
+                fontWeight: FontWeight.w800,
                 color: Colors.white,
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Helper Widget for the bottom room list cards
-  Widget _buildRoomStatusCard(Room room) {
-    return Card(
-      color: Colors.white,
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              room.roomName,
-              style: const TextStyle(
-                fontSize: 16, // <-- CHANGED
-                fontWeight: FontWeight.bold, // <-- CHANGED
-              ),
-            ),
-            Row(
-              children: [
-                const Text(
-                  'Status: ',
-                  style: TextStyle(
-                    fontSize: 14, // <-- CHANGED
-                    color: Colors.black54, // <-- CHANGED
-                  ),
-                ),
-                Text(
-                  room.status,
-                  style: TextStyle(
-                    fontSize: 14, // <-- CHANGED
-                    fontWeight: FontWeight.bold,
-                    color: _getStatusColor(room.status),
-                  ),
-                ),
-              ],
             ),
           ],
         ),
