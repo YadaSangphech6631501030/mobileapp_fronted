@@ -197,6 +197,7 @@ class _LecturerHistoryState extends State<LecturerHistory> {
             int.tryParse(room['history_count'].toString()) ?? 0;
 
         return Card(
+          color: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -517,6 +518,7 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
                                   it['approver_name'] as String?;
 
                               return Card(
+                                color: Colors.white,
                                 margin: const EdgeInsets.symmetric(vertical: 6),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),

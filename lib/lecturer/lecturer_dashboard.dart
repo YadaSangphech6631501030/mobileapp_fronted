@@ -1,16 +1,17 @@
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-const String _fontFamily = 'Roboto';
+const String _fontFamily = 'Roboto'; 
 
-// Time slot model
+//Time slot
 class TimeSlot {
   final int slotId;
   final String timePeriod;
-  final String status;
+  final String status; 
 
   TimeSlot({
     required this.slotId,
@@ -27,12 +28,11 @@ class TimeSlot {
   }
 }
 
-// Room model
 class Room {
   final int roomId;
   final String roomName;
-  final String status;
-  final List<TimeSlot> timeSlots;
+  final String status; 
+  final List<TimeSlot> timeSlots; 
 
   Room({
     required this.roomId,
@@ -49,15 +49,14 @@ class Room {
 
     return Room(
       roomId: json['room_id'] as int,
-      roomName: json['roomName'] as String,
+      roomName: json['roomName'] as String, 
       status: json['status'] as String,
       timeSlots: slotList,
     );
   }
 }
 
-// Lecturer Dashboard
-class LecturerDashboard extends StatefulWidget {
+class LecturerDashboard extends StatefulWidget { 
   const LecturerDashboard({super.key});
 
   @override
@@ -65,40 +64,28 @@ class LecturerDashboard extends StatefulWidget {
 }
 
 class _LecturerDashboardState extends State<LecturerDashboard> {
-  final String _apiUrl =
-      "http://${dotenv.env['HOST_IP']}:3000/api/rooms/all-slots-today";
+  final String _apiUrl = "http://${dotenv.env['HOST_IP']}:3000/api/rooms/all-slots-today";
 
   List<Room> _rooms = [];
   bool _isLoading = true;
   String? _error;
   Timer? _pollingTimer;
 
-  // search & filter
-  final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
-  String? _statusFilter;
-
   @override
   void initState() {
     super.initState();
     _fetchRooms();
     _startPolling();
-    _searchController.addListener(() {
-      setState(() {
-        _searchQuery = _searchController.text;
-      });
-    });
   }
 
   @override
   void dispose() {
     _pollingTimer?.cancel();
-    _searchController.dispose();
     super.dispose();
   }
 
   void _startPolling() {
-    _pollingTimer?.cancel();
+    _pollingTimer?.cancel(); 
     _pollingTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
       if (!_isLoading) {
         _fetchRooms(showLoadingSpinner: false);
@@ -268,7 +255,10 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
 
   // --- Status Count ---
   Map<String, int> _calculateStatusCounts(List<Room> rooms) {
-    int free = 0, reserved = 0, pending = 0, disable = 0;
+    int free = 0;
+    int reserved = 0;
+    int pending = 0;
+    int disable = 0;
 
     for (var room in rooms) {
       for (var slot in room.timeSlots) {
@@ -297,6 +287,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     };
   }
 
+  
   Color _getStatusColor(String status) {
     switch (status) {
       case 'Free':
@@ -323,7 +314,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Dashboard',
           style: TextStyle(
             color: Colors.white,
@@ -354,21 +345,31 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     );
   }
 
-  Widget _buildBodyContent(List<Room> filteredRooms, TextTheme textTheme) {
+  Widget _buildBodyContent(TextTheme textTheme) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-
+    
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Text(
-            'Error fetching data:\n$_error',
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium!.copyWith(color: Colors.red),
-          ),
-        ),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Text(
+                    'Error fetching data:\n$_error',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium!.copyWith(color: Colors.red),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       );
     }
     String room = "";
@@ -550,6 +551,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+  
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
@@ -567,6 +569,8 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
               ),
             ),
           ),
+
+          // List of Time Slots
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -581,6 +585,8 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
   }
 
   Widget _buildTimeSlotRow(TimeSlot slot, TextTheme textTheme) {
+    String displayStatus = slot.status; 
+    
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
@@ -600,7 +606,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
                 style: textTheme.bodySmall!.copyWith(color: Colors.black54),
               ),
               Text(
-                slot.status,
+                'Status: ',
                 style: textTheme.bodySmall!.copyWith(
                   fontWeight: FontWeight.w700,
                   color: _getStatusColor(slot.status),
@@ -628,6 +634,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Icon(icon, size: 40, color: Colors.white),
             const SizedBox(height: 8),

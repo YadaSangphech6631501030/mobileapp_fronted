@@ -290,6 +290,7 @@ class _AccountState extends State<Account> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF3F8F8),
       appBar: AppBar(
         title: const Text(
           'Account',
