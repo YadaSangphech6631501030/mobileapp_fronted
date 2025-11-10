@@ -132,6 +132,128 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     }
   }
 
+  // --- Search & Filter ---
+  List<Room> _getFilteredRooms() {
+    return _rooms.where((room) {
+      final matchesSearch =
+          _searchQuery.isEmpty ||
+          room.roomName.toLowerCase().contains(_searchQuery.toLowerCase());
+
+      // ✅ แก้ให้กรองจาก timeSlots
+      final matchesStatus =
+          _statusFilter == null ||
+          room.timeSlots.any((slot) {
+            // ถ้าฟิลเตอร์คือ 'Free' ให้เช็กทั้ง 'Free' และ 'Available'
+            if (_statusFilter == 'Free') {
+              return slot.status == 'Free' || slot.status == 'Available';
+            }
+            // กรณีอื่นๆ ให้เปรียบเทียบตรงๆ
+            return slot.status == _statusFilter;
+          });
+
+      return matchesSearch && matchesStatus;
+    }).toList();
+  }
+
+  void _showStatusFilter() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Text(
+                  'Filter by Status',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              _buildFilterOption('All', Icons.clear_all, null, null),
+              _buildFilterOption(
+                'Free',
+                Icons.check_circle,
+                Colors.green,
+                'Free',
+              ),
+              _buildFilterOption(
+                'Reserved',
+                Icons.event_busy,
+                Colors.orange,
+                'Reserved',
+              ),
+              _buildFilterOption(
+                'Pending',
+                Icons.pending_actions,
+                Colors.blue,
+                'Pending',
+              ),
+              _buildFilterOption(
+                'Disabled',
+                Icons.block,
+                Colors.red,
+                'Disable',
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterOption(
+    String title,
+    IconData icon,
+    Color? color,
+    String? value,
+  ) {
+    final isSelected = _statusFilter == value;
+    const primaryColor = Color(0xFF587A7A);
+
+    return ListTile(
+      leading: Icon(icon, color: color ?? Colors.grey.shade700),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: isSelected ? primaryColor : Colors.black87,
+        ),
+      ),
+      trailing: isSelected
+          ? Icon(Icons.check, color: primaryColor, size: 20)
+          : null,
+      onTap: () {
+        setState(() {
+          _statusFilter = value;
+        });
+        Navigator.pop(context);
+      },
+    );
+  }
+
+  void _clearStatusFilter() {
+    setState(() {
+      _statusFilter = null;
+    });
+  }
+
+  // --- Status Count ---
   Map<String, int> _calculateStatusCounts(List<Room> rooms) {
     int free = 0;
     int reserved = 0;
@@ -184,15 +306,20 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme.apply(fontFamily: _fontFamily);
+    final TextTheme textTheme = Theme.of(
+      context,
+    ).textTheme.apply(fontFamily: _fontFamily);
+
+    final filteredRooms = _getFilteredRooms();
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           'Dashboard',
-          style: textTheme.titleLarge!.copyWith( 
+          style: TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
           ),
         ),
         backgroundColor: const Color(0xFF95C6C9),
@@ -202,7 +329,18 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       backgroundColor: const Color(0xFFF5F5F5),
       body: RefreshIndicator(
         onRefresh: _fetchRooms,
-        child: _buildBodyContent(textTheme), 
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                const SizedBox(height: 12),
+                _buildBodyContent(filteredRooms, textTheme),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -234,88 +372,175 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
         },
       );
     }
-
-    if (_rooms.isEmpty) {
-      return Center(child: Text('No rooms found.', style: textTheme.bodyLarge));
+    String room = "";
+    if (filteredRooms.isEmpty) {
+      setState(() {
+        room = "No rooms found";
+      });
     }
 
-    final counts = _calculateStatusCounts(_rooms);
-    return _buildDashboardBody(_rooms, counts, textTheme);
+    final counts = _calculateStatusCounts(filteredRooms);
+    return _buildDashboardBody(filteredRooms, counts, textTheme, room);
   }
 
-  Widget _buildDashboardBody(List<Room> rooms, Map<String, int> counts, TextTheme textTheme) {
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // --- Status Grid ---
-          GridView.count(
-            crossAxisCount: 2,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              _buildStatusCard(
-                icon: Icons.groups_outlined,
-                title: 'Free', 
-                count: counts['free']!,
-                color: Colors.green.shade400,
-                textTheme: textTheme, 
-              ),
-              _buildStatusCard(
-                icon: Icons.calendar_month_outlined,
-                title: 'Reserved', 
-                count: counts['reserved']!,
-                color: const Color(0xFFEFAE20),
-                textTheme: textTheme, 
-              ),
-              _buildStatusCard(
-                icon: Icons.pending_actions_outlined,
-                title: 'Pending',
-                count: counts['pending']!,
-                color: const Color(0xFF44D0FF),
-                textTheme: textTheme, 
-              ),
-              
-              _buildStatusCard(
-                icon: Icons.block,
-                title: 'Disabled', 
-                count: counts['disable']!, 
-                color: Colors.red.shade400,
-                textTheme: textTheme, 
-              ),
-            ],
-          ),
+  Widget _buildDashboardBody(
+    List<Room> rooms,
+    Map<String, int> counts,
+    TextTheme textTheme,
+    room,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GridView.count(
+          crossAxisCount: 2,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            _buildStatusCard(
+              Icons.groups_outlined,
+              'Free',
+              counts['free']!,
+              Colors.green.shade400,
+              textTheme,
+            ),
+            _buildStatusCard(
+              Icons.calendar_month_outlined,
+              'Reserved',
+              counts['reserved']!,
+              const Color(0xFFEFAE20),
+              textTheme,
+            ),
+            _buildStatusCard(
+              Icons.pending_actions_outlined,
+              'Pending',
+              counts['pending']!,
+              const Color(0xFF44D0FF),
+              textTheme,
+            ),
+            _buildStatusCard(
+              Icons.block,
+              'Disabled',
+              counts['disable']!,
+              Colors.red.shade400,
+              textTheme,
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'Room',
+          style: textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
+        ),
 
-          const SizedBox(height: 24),
+        // 🔍 Search Bar + Filter Button
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Search room',
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: Color(0xFF587A7A),
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFE0F2F1),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.teal.shade50,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.teal.shade200),
+              ),
+              child: IconButton(
+                onPressed: _showStatusFilter,
+                icon: const Icon(Icons.filter_list, color: Color(0xFF587A7A)),
+              ),
+            ),
+          ],
+        ),
+        if (room!="")
+        Center(child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(room ,style: TextStyle(color: Colors.grey),),
+        ))
 
-          //show Room 
-          Text(
-            'Room',
-            style: textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
 
-          ListView.builder(
-            itemCount: rooms.length,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemBuilder: (context, index) {
-              final room = rooms[index];
-              return _buildRoomCardWithSlots(room, textTheme); 
-            },
+        // Active filter chip
+        else if (_statusFilter != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8.0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                label: Text(_statusFilter!),
+                avatar: Icon(
+                  _statusFilter == 'Free'
+                      ? Icons.check_circle
+                      : _statusFilter == 'Pending'
+                      ? Icons.pending_actions
+                      : _statusFilter == 'Reserved'
+                      ? Icons.event_busy
+                      : Icons.block,
+                  size: 16,
+                  color: _getStatusColor(_statusFilter!),
+                ),
+                backgroundColor: _getStatusColor(
+                  _statusFilter!,
+                ).withOpacity(0.15),
+                labelStyle: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: _getStatusColor(_statusFilter!),
+                ),
+                onDeleted: _clearStatusFilter,
+                deleteIconColor: _getStatusColor(_statusFilter!),
+              ),
+            ),
           ),
-        ],
-      ),
+        const SizedBox(height: 12),
+        ListView.builder(
+          itemCount: rooms.length,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemBuilder: (context, index) {
+            return _buildRoomCardWithSlots(rooms[index], textTheme);
+          },
+        ),
+
+        
+      ],
     );
   }
 
   Widget _buildRoomCardWithSlots(Room room, TextTheme textTheme) {
-    Color roomHeaderColor = room.status == 'Disable' 
-        ? Colors.red.shade50 
+    // ✅ แสดงเฉพาะ slot ที่ตรงกับ filter
+    List<TimeSlot> displayedSlots = _statusFilter == null
+        ? room.timeSlots
+        : room.timeSlots.where((slot) {
+            // ถ้าฟิลเตอร์คือ 'Free' ให้เช็กทั้ง 'Free' และ 'Available'
+            if (_statusFilter == 'Free') {
+              return slot.status == 'Free' || slot.status == 'Available';
+            }
+            // กรณีอื่นๆ ให้เปรียบเทียบตรงๆ
+            return slot.status == _statusFilter;
+          }).toList();
+
+    if (displayedSlots.isEmpty) return const SizedBox();
+
+    Color roomHeaderColor = room.status == 'Disable'
+        ? Colors.red.shade50
         : Colors.green.shade100;
 
     return Card(
@@ -336,18 +561,12 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
                 topRight: Radius.circular(10),
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  room.roomName,
-                  style: textTheme.titleSmall!.copyWith( 
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
-                  ),
-                ),
-                
-              ],
+            child: Text(
+              room.roomName,
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
             ),
           ),
 
@@ -355,9 +574,9 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: room.timeSlots.length,
+            itemCount: displayedSlots.length,
             itemBuilder: (context, index) {
-              return _buildTimeSlotRow(room.timeSlots[index], textTheme); 
+              return _buildTimeSlotRow(displayedSlots[index], textTheme);
             },
           ),
         ],
@@ -373,25 +592,21 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Time Period
           Text(
             slot.timePeriod,
-            style: textTheme.bodyMedium!.copyWith( 
+            style: textTheme.bodyMedium!.copyWith(
               fontWeight: FontWeight.w500,
               color: Colors.black,
             ),
           ),
-          // Status
           Row(
             children: [
               Text(
                 'Status: ',
-                style: textTheme.bodySmall!.copyWith(
-                  color: Colors.black54,
-                ),
+                style: textTheme.bodySmall!.copyWith(color: Colors.black54),
               ),
               Text(
-                displayStatus,
+                'Status: ',
                 style: textTheme.bodySmall!.copyWith(
                   fontWeight: FontWeight.w700,
                   color: _getStatusColor(slot.status),
@@ -403,15 +618,14 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       ),
     );
   }
-  
-  // Widget _buildStatusCard 
-  Widget _buildStatusCard({
-    required IconData icon,
-    required String title,
-    required int count,
-    required Color color,
-    required TextTheme textTheme, 
-  }) {
+
+  Widget _buildStatusCard(
+    IconData icon,
+    String title,
+    int count,
+    Color color,
+    TextTheme textTheme,
+  ) {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -427,7 +641,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: textTheme.titleSmall!.copyWith( 
+              style: textTheme.titleSmall!.copyWith(
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
               ),
@@ -435,7 +649,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
             const SizedBox(height: 4),
             Text(
               count.toString(),
-              style: textTheme.headlineSmall!.copyWith( 
+              style: textTheme.headlineSmall!.copyWith(
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
               ),
