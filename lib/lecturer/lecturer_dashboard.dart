@@ -1,17 +1,16 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-const String _fontFamily = 'Roboto'; 
+const String _fontFamily = 'Roboto';
 
 //Time slot
 class TimeSlot {
   final int slotId;
   final String timePeriod;
-  final String status; 
+  final String status;
 
   TimeSlot({
     required this.slotId,
@@ -31,8 +30,8 @@ class TimeSlot {
 class Room {
   final int roomId;
   final String roomName;
-  final String status; 
-  final List<TimeSlot> timeSlots; 
+  final String status;
+  final List<TimeSlot> timeSlots;
 
   Room({
     required this.roomId,
@@ -49,14 +48,14 @@ class Room {
 
     return Room(
       roomId: json['room_id'] as int,
-      roomName: json['roomName'] as String, 
+      roomName: json['roomName'] as String,
       status: json['status'] as String,
       timeSlots: slotList,
     );
   }
 }
 
-class LecturerDashboard extends StatefulWidget { 
+class LecturerDashboard extends StatefulWidget {
   const LecturerDashboard({super.key});
 
   @override
@@ -64,28 +63,44 @@ class LecturerDashboard extends StatefulWidget {
 }
 
 class _LecturerDashboardState extends State<LecturerDashboard> {
-  final String _apiUrl = "http://${dotenv.env['HOST_IP']}:3000/api/rooms/all-slots-today";
+  final String _apiUrl =
+      "http://${dotenv.env['HOST_IP']}:3000/api/rooms/all-slots-today";
 
   List<Room> _rooms = [];
   bool _isLoading = true;
   String? _error;
   Timer? _pollingTimer;
 
+  // 🔧 FIX 1 & 2: Declare Search variables
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  // 🔧 FIX 3: Declare Status Filter variable
+  String? _statusFilter;
+
   @override
   void initState() {
     super.initState();
     _fetchRooms();
     _startPolling();
+
+    // 🔧 FIX 1 (continued): Add listener for search
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
   }
 
   @override
   void dispose() {
     _pollingTimer?.cancel();
+    _searchController.dispose(); // 🔧 FIX 1 (continued): Dispose controller
     super.dispose();
   }
 
   void _startPolling() {
-    _pollingTimer?.cancel(); 
+    _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
       if (!_isLoading) {
         _fetchRooms(showLoadingSpinner: false);
@@ -139,15 +154,12 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
           _searchQuery.isEmpty ||
           room.roomName.toLowerCase().contains(_searchQuery.toLowerCase());
 
-      // ✅ แก้ให้กรองจาก timeSlots
       final matchesStatus =
           _statusFilter == null ||
           room.timeSlots.any((slot) {
-            // ถ้าฟิลเตอร์คือ 'Free' ให้เช็กทั้ง 'Free' และ 'Available'
             if (_statusFilter == 'Free') {
               return slot.status == 'Free' || slot.status == 'Available';
             }
-            // กรณีอื่นๆ ให้เปรียบเทียบตรงๆ
             return slot.status == _statusFilter;
           });
 
@@ -207,7 +219,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
                 'Disabled',
                 Icons.block,
                 Colors.red,
-                'Disable',
+                'Disable', // This matches 'case Disable'
               ),
               const SizedBox(height: 20),
             ],
@@ -264,6 +276,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       for (var slot in room.timeSlots) {
         switch (slot.status) {
           case 'Free':
+          case 'Available': // Also count 'Available' as 'Free'
             free++;
             break;
           case 'Reserved':
@@ -287,7 +300,6 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     };
   }
 
-  
   Color _getStatusColor(String status) {
     switch (status) {
       case 'Free':
@@ -314,7 +326,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: const Text(
           'Dashboard',
           style: TextStyle(
             color: Colors.white,
@@ -336,6 +348,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
             child: Column(
               children: [
                 const SizedBox(height: 12),
+                // 🔧 FIX 5: Pass filteredRooms to the method
                 _buildBodyContent(filteredRooms, textTheme),
               ],
             ),
@@ -345,11 +358,12 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
     );
   }
 
-  Widget _buildBodyContent(TextTheme textTheme) {
+  // 🔧 FIX 5: Update method signature
+  Widget _buildBodyContent(List<Room> filteredRooms, TextTheme textTheme) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    
+
     if (_error != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
@@ -372,22 +386,29 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
         },
       );
     }
-    String room = "";
+
+    // 🔧 FIX 4: Handle empty state *without* setState
+    String emptyRoomMessage = "";
     if (filteredRooms.isEmpty) {
-      setState(() {
-        room = "No rooms found";
-      });
+      emptyRoomMessage = "No rooms found";
     }
 
-    final counts = _calculateStatusCounts(filteredRooms);
-    return _buildDashboardBody(filteredRooms, counts, textTheme, room);
+    final counts = _calculateStatusCounts(
+      _rooms,
+    ); // Calculate counts on *all* rooms
+    return _buildDashboardBody(
+      filteredRooms,
+      counts,
+      textTheme,
+      emptyRoomMessage,
+    );
   }
 
   Widget _buildDashboardBody(
-    List<Room> rooms,
-    Map<String, int> counts,
+    List<Room> rooms, // These are the *filtered* rooms for the list
+    Map<String, int> counts, // These are the counts from *all* rooms
     TextTheme textTheme,
-    room,
+    String emptyRoomMessage, // 🔧 FIX 4: Use the passed message
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -434,13 +455,13 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
           'Room',
           style: textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
         ),
-
+        const SizedBox(height: 12), // Added space
         // 🔍 Search Bar + Filter Button
         Row(
           children: [
             Expanded(
               child: TextField(
-                controller: _searchController,
+                controller: _searchController, // 🔧 FIX 2: Use controller
                 decoration: InputDecoration(
                   hintText: 'Search room',
                   prefixIcon: const Icon(
@@ -471,15 +492,10 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
             ),
           ],
         ),
-        if (room!="")
-        Center(child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Text(room ,style: TextStyle(color: Colors.grey),),
-        ))
 
-
-        // Active filter chip
-        else if (_statusFilter != null)
+        // 🔧 FIX 6: Re-ordered logic
+        // Active filter chip (Always show if filter is active)
+        if (_statusFilter != null)
           Padding(
             padding: const EdgeInsets.only(top: 8.0),
             child: Align(
@@ -509,6 +525,19 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
               ),
             ),
           ),
+
+        // 🔧 FIX 6: Show "No rooms" message if message is not empty
+        if (emptyRoomMessage.isNotEmpty)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Text(
+                emptyRoomMessage,
+                style: const TextStyle(color: Colors.grey),
+              ),
+            ),
+          ),
+
         const SizedBox(height: 12),
         ListView.builder(
           itemCount: rooms.length,
@@ -518,22 +547,17 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
             return _buildRoomCardWithSlots(rooms[index], textTheme);
           },
         ),
-
-        
       ],
     );
   }
 
   Widget _buildRoomCardWithSlots(Room room, TextTheme textTheme) {
-    // ✅ แสดงเฉพาะ slot ที่ตรงกับ filter
     List<TimeSlot> displayedSlots = _statusFilter == null
         ? room.timeSlots
         : room.timeSlots.where((slot) {
-            // ถ้าฟิลเตอร์คือ 'Free' ให้เช็กทั้ง 'Free' และ 'Available'
             if (_statusFilter == 'Free') {
               return slot.status == 'Free' || slot.status == 'Available';
             }
-            // กรณีอื่นๆ ให้เปรียบเทียบตรงๆ
             return slot.status == _statusFilter;
           }).toList();
 
@@ -551,8 +575,8 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-  
           Container(
+            width: double.infinity, // Ensure container fills width
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
               color: roomHeaderColor,
@@ -585,8 +609,8 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
   }
 
   Widget _buildTimeSlotRow(TimeSlot slot, TextTheme textTheme) {
-    String displayStatus = slot.status; 
-    
+    String displayStatus = slot.status;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
@@ -605,8 +629,9 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
                 'Status: ',
                 style: textTheme.bodySmall!.copyWith(color: Colors.black54),
               ),
+              // 🔧 FIX 7: Use the displayStatus variable
               Text(
-                'Status: ',
+                displayStatus,
                 style: textTheme.bodySmall!.copyWith(
                   fontWeight: FontWeight.w700,
                   color: _getStatusColor(slot.status),
