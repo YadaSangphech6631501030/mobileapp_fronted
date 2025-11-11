@@ -79,18 +79,23 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
   String? _statusFilter;
 
   @override
-  void initState() {
-    super.initState();
-    _fetchRooms();
-    _startPolling();
+void initState() {
+  super.initState();
 
-    // 🔧 FIX 1 (continued): Add listener for search
-    _searchController.addListener(() {
-      setState(() {
-        _searchQuery = _searchController.text;
-      });
+  final hostIp = dotenv.env['HOST_IP'];
+  debugPrint('LecturerDashboard.initState() HOST_IP=${hostIp ?? "null"}');
+
+  _fetchRooms();
+  _startPolling();
+
+  _searchController.addListener(() {
+    if (!mounted) return;
+    setState(() {
+      _searchQuery = _searchController.text;
     });
-  }
+  });
+}
+
 
   @override
   void dispose() {

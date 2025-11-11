@@ -23,19 +23,24 @@ class LecturerMainNavigation extends StatefulWidget {
 class _LecturerMainNavigationState extends State<LecturerMainNavigation> {
   int _selectedIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+  }
+
   List<Widget> get _pages => <Widget>[
-    const LecturerDashboard(),
-    CheckRequest(userId: widget.userId ?? 0, role: 'lecturer'),
-    LecturerHistory(userId: widget.userId ?? 0),
-    Account(
-      userId: widget.userId ?? 0,
-      username: widget.username ?? 'Lecturer',
-      email: (widget.email == null || widget.email!.isEmpty)
-          ? 'no-email@provided.com'
-          : widget.email!,
-      role: 'lecturer',
-    ),
-  ];
+        const LecturerDashboard(),
+        CheckRequest(userId: widget.userId ?? 0, role: 'lecturer'),
+        LecturerHistory(userId: widget.userId ?? 0),
+        Account(
+          userId: widget.userId ?? 0,
+          username: widget.username ?? 'Lecturer',
+          email: (widget.email == null || widget.email!.isEmpty)
+              ? 'no-email@provided.com'
+              : widget.email!,
+          role: 'lecturer',
+        ),
+      ];
 
   void _onItemTapped(int index) {
     setState(() {
