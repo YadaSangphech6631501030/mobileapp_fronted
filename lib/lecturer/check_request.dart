@@ -20,10 +20,13 @@ class _CheckRequestState extends State<CheckRequest> {
   late String _baseUrl;
 
   @override
-  void initState() {
-    super.initState();
-    _setBaseUrlAndFetch();
-  }
+void initState() {
+  super.initState();
+  final hostIp = dotenv.env['HOST_IP'];
+  debugPrint('CheckRequest.initState() HOST_IP=${hostIp ?? "null"} | userId=${widget.userId} | role=${widget.role}');
+  _setBaseUrlAndFetch();
+}
+
 
   /// Sets the base URL from .env and then fetches requests
   void _setBaseUrlAndFetch() async {
