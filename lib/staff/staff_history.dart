@@ -1,8 +1,10 @@
-import 'dart:async'; // 👈 เพิ่ม สำหรับ Timer
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+// ✅ 1. IMPORT SharedPreferences
+import 'package:shared_preferences/shared_preferences.dart';
 
 // 📘 หน้าแรก: แสดงรายชื่อห้องทั้งหมด
 class StaffHistory extends StatefulWidget {
@@ -23,32 +25,46 @@ class _StaffHistoryState extends State<StaffHistory> {
   final TextEditingController _searchController = TextEditingController();
   List<Map<String, dynamic>> _filteredRooms = [];
 
-  Timer? _pollingTimer; // 👈 ตัวแปรสำหรับ auto refresh
+  Timer? _pollingTimer;
 
   @override
   void initState() {
     super.initState();
     _setBaseUrlAndFetch();
     _searchController.addListener(_applyFilter);
-    _startPolling(); // 👈 เริ่ม auto refresh
+    _startPolling();
   }
 
   @override
   void dispose() {
-    _pollingTimer?.cancel(); // 👈 ยกเลิก timer ตอนปิดหน้า
+    _pollingTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  /// Starts a timer to fetch data every 3 seconds
+  /// Starts a timer to fetch data every 8 seconds
   void _startPolling() {
     _pollingTimer?.cancel();
-    _pollingTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      // ไม่ต้องโชว์ loading ใหญ่ ถ้ากำลังโหลดอยู่แล้วก็ไม่ต้องซ้ำ
-      if (!_isLoading) {
-        _fetchRoomsWithHistory(showFullLoading: false);
-      }
+    _pollingTimer = Timer.periodic(const Duration(seconds: 8), (timer) {
+      if (!mounted || _isLoading) return;
+      _fetchRoomsWithHistory(showFullLoading: false);
     });
+  }
+
+  // ✅ 2. ADD HELPER FUNCTION to get auth headers
+  Future<Map<String, String>> _getAuthHeaders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('token');
+
+    if (token == null) {
+      debugPrint("Auth Token not found!");
+      return {};
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
   }
 
   /// Sets the base URL from .env and then fetches ALL rooms
@@ -60,13 +76,11 @@ class _StaffHistoryState extends State<StaffHistory> {
     } else {
       _baseUrl = 'http://$hostIp:3000/api';
     }
-    // ดึงครั้งแรก แสดง loading เต็มจอ
     _fetchRoomsWithHistory(showFullLoading: true);
   }
 
   /// Fetches rooms + history count from the new shared endpoint
   Future<void> _fetchRoomsWithHistory({bool showFullLoading = true}) async {
-    // ถ้าเป็นการโหลดแบบเต็ม (เปิดหน้า / pull-to-refresh)
     if (showFullLoading) {
       setState(() {
         _isLoading = true;
@@ -74,17 +88,30 @@ class _StaffHistoryState extends State<StaffHistory> {
     }
 
     try {
-      final uri = Uri.parse(
-        "$_baseUrl/history/rooms?role=staff&userId=${widget.userId}",
-      );
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      // ✅ 3. REMOVE query parameters from URL
+      final uri = Uri.parse("$_baseUrl/history/rooms");
+
+      // ✅ 4. GET AUTH HEADERS
+      final headers = await _getAuthHeaders();
+      if (headers.isEmpty && mounted) {
+        setState(() {
+          _errorMessage = "Error 401: You are not logged in.";
+          _isLoading = false;
+        });
+        return;
+      }
+
+      // ✅ 5. PASS HEADERS to the request
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         setState(() {
           _allRooms = data.cast<Map<String, dynamic>>();
           _filteredRooms = List.from(_allRooms);
-          _errorMessage = null; // Clear previous errors
+          _errorMessage = null;
         });
       } else {
         setState(() {
@@ -97,9 +124,11 @@ class _StaffHistoryState extends State<StaffHistory> {
         _errorMessage = 'Failed to connect to server: $e';
       });
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -107,10 +136,10 @@ class _StaffHistoryState extends State<StaffHistory> {
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
       _filteredRooms = _allRooms
-          .where((r) => (r['room_name'] ?? '')
-              .toString()
-              .toLowerCase()
-              .contains(query))
+          .where(
+            (r) =>
+                (r['room_name'] ?? '').toString().toLowerCase().contains(query),
+          )
           .toList();
     });
   }
@@ -127,7 +156,6 @@ class _StaffHistoryState extends State<StaffHistory> {
         elevation: 0,
       ),
       body: RefreshIndicator(
-        // ดึงลงรีเฟรช → ถือว่าเป็น full loading
         onRefresh: () => _fetchRoomsWithHistory(showFullLoading: true),
         child: Container(
           color: const Color(0xFFF2F6F6),
@@ -245,6 +273,8 @@ class _StaffHistoryState extends State<StaffHistory> {
                     userId: widget.userId,
                     role: 'staff',
                     baseUrl: _baseUrl,
+                    // ✅ 6. PASS THE HELPER FUNCTION to the detail page
+                    getAuthHeaders: _getAuthHeaders,
                   ),
                 ),
               );
@@ -256,6 +286,7 @@ class _StaffHistoryState extends State<StaffHistory> {
   }
 }
 
+// ================== Room History Detail Page ==================
 
 class RoomHistoryDetail extends StatefulWidget {
   final String roomName;
@@ -263,6 +294,8 @@ class RoomHistoryDetail extends StatefulWidget {
   final int userId;
   final String role; // 'staff' or 'lecturer'
   final String baseUrl;
+  // ✅ 7. ADD THIS to receive the auth function
+  final Future<Map<String, String>> Function() getAuthHeaders;
 
   const RoomHistoryDetail({
     super.key,
@@ -271,6 +304,7 @@ class RoomHistoryDetail extends StatefulWidget {
     required this.userId,
     required this.role,
     required this.baseUrl,
+    required this.getAuthHeaders, // ✅ 8. ADD THIS
   });
 
   @override
@@ -286,29 +320,28 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedTimeSlot = 'All';
 
-  Timer? _pollingTimer; // 👈 เพิ่มตัวแปร timer
+  Timer? _pollingTimer;
 
   @override
   void initState() {
     super.initState();
     _fetchRoomHistory(showFullLoading: true);
     _searchController.addListener(_applyFilters);
-    _startPolling(); // 👈 เริ่ม auto refresh
+    _startPolling();
   }
 
   @override
   void dispose() {
-    _pollingTimer?.cancel(); // 👈 ยกเลิก timer
+    _pollingTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
   void _startPolling() {
     _pollingTimer?.cancel();
-    _pollingTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
-      if (!_isLoading) {
-        _fetchRoomHistory(showFullLoading: false);
-      }
+    _pollingTimer = Timer.periodic(const Duration(seconds: 8), (timer) {
+      if (!mounted || _isLoading) return;
+      _fetchRoomHistory(showFullLoading: false);
     });
   }
 
@@ -322,19 +355,29 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
     }
 
     try {
-      final uri = Uri.parse(
-        "${widget.baseUrl}/rooms/${widget.roomId}/history?role=${widget.role}&userId=${widget.userId}",
-      );
-      final response = await http.get(uri);
+      // ✅ 9. REMOVE query parameters from URL
+      final uri = Uri.parse("${widget.baseUrl}/rooms/${widget.roomId}/history");
+
+      // ✅ 10. GET AUTH HEADERS from the widget
+      final headers = await widget.getAuthHeaders();
+      if (headers.isEmpty && mounted) {
+        setState(() {
+          _errorMessage = "Error 401: You are not logged in.";
+          _isLoading = false;
+        });
+        return;
+      }
+
+      // ✅ 11. PASS HEADERS to the request
+      final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         setState(() {
           _allHistory = data.cast<Map<String, dynamic>>();
-          _filteredHistory = List.from(_allHistory);
-          _errorMessage = null; // Clear error on success
+          _errorMessage = null;
         });
-        _applyFilters(); // รีเฟรช filter ให้สอดคล้องกับ search & time
+        _applyFilters(); // Apply filters *after* data is loaded
       } else {
         setState(() {
           _errorMessage =
@@ -346,12 +389,10 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
         _errorMessage = 'Failed to connect to server: $e';
       });
     } finally {
-      if (showFullLoading) {
+      if (mounted) {
         setState(() {
           _isLoading = false;
         });
-      } else {
-        // background refresh เสร็จแล้วไม่ต้องไปยุ่งกับ _isLoading
       }
     }
   }
@@ -360,15 +401,17 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
       _filteredHistory = _allHistory.where((h) {
-        final String nameToSearch =
-            (widget.role == 'staff' ? h['approver_name'] : h['student_name'])
-                    as String? ??
-                '';
-
+        // ✅ 12. SIMPLIFIED LOGIC
+        // The backend for 'staff' already includes approver_name
+        final String studentName = h['student_name'] as String? ?? '';
+        final String approverName = h['approver_name'] as String? ?? '';
         final time = h['time_period'] as String? ?? '';
 
         final matchSearch =
-            query.isEmpty || nameToSearch.toLowerCase().contains(query);
+            query.isEmpty ||
+            studentName.toLowerCase().contains(query) ||
+            approverName.toLowerCase().contains(query);
+
         final matchTime =
             _selectedTimeSlot == 'All' || time == _selectedTimeSlot;
 
@@ -384,26 +427,27 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
         title: const Text('Filter by time slot'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            'All',
-            '08:00-10:00',
-            '10:00-12:00',
-            '13:00-15:00',
-            '15:00-17:00',
-          ].map((time) {
-            return RadioListTile<String>(
-              value: time,
-              groupValue: _selectedTimeSlot,
-              title: Text(time),
-              onChanged: (v) {
-                setState(() {
-                  _selectedTimeSlot = v!;
-                  _applyFilters();
-                });
-                Navigator.pop(ctx);
-              },
-            );
-          }).toList(),
+          children:
+              [
+                'All',
+                '08:00-10:00',
+                '10:00-12:00',
+                '13:00-15:00',
+                '15:00-17:00',
+              ].map((time) {
+                return RadioListTile<String>(
+                  value: time,
+                  groupValue: _selectedTimeSlot,
+                  title: Text(time),
+                  onChanged: (v) {
+                    setState(() {
+                      _selectedTimeSlot = v!;
+                      _applyFilters();
+                    });
+                    Navigator.pop(ctx);
+                  },
+                );
+              }).toList(),
         ),
         actions: [
           TextButton(
@@ -427,9 +471,8 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
 
   @override
   Widget build(BuildContext context) {
-    final String searchHint = widget.role == 'staff'
-        ? 'Search by approver'
-        : 'Search by student';
+    // ✅ 13. UPDATED search hint for staff
+    const String searchHint = 'Search by student or approver';
 
     return Scaffold(
       appBar: AppBar(
@@ -441,7 +484,7 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
             color: Colors.white,
           ),
         ),
-        iconTheme: const IconThemeData(color: Colors.black),
+        iconTheme: const IconThemeData(color: Colors.white), // Change to white
         elevation: 0,
       ),
       body: RefreshIndicator(
@@ -457,7 +500,7 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
                     child: TextField(
                       controller: _searchController,
                       decoration: InputDecoration(
-                        hintText: searchHint,
+                        hintText: searchHint, // Use new hint
                         prefixIcon: const Icon(Icons.search),
                         filled: true,
                         fillColor: Colors.white,
@@ -494,107 +537,105 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : _errorMessage != null
-                        ? Center(
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(
+                              color: Colors.red,
+                              fontSize: 16,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : _filteredHistory.isEmpty
+                    ? Center(
+                        child: Text(
+                          _allHistory.isEmpty
+                              ? 'No history found for this room.'
+                              : 'No history found for these filters.',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: _filteredHistory.length,
+                        itemBuilder: (context, index) {
+                          final it = _filteredHistory[index];
+                          final String status =
+                              it['status'] as String? ?? 'pending';
+
+                          Color statusColor;
+                          String statusText;
+                          if (status == 'approved') {
+                            statusColor = Colors.green;
+                            statusText = 'Approved';
+                          } else if (status == 'rejected') {
+                            statusColor = Colors.red;
+                            statusText = 'Rejected'; // Fixed typo
+                          } else {
+                            statusColor = Colors.orange;
+                            statusText = 'Pending';
+                          }
+
+                          final String date = DateTime.parse(
+                            it['booking_date'],
+                          ).toLocal().toIso8601String().split('T')[0];
+
+                          final String note = it['reason'] as String? ?? '';
+                          final String student =
+                              it['student_name'] as String? ?? 'N/A';
+
+                          // ✅ 14. LOGIC TO DISPLAY APPROVER
+                          // This will now work, as the backend provides it
+                          final String? approver =
+                              it['approver_name'] as String?;
+
+                          return Card(
+                            margin: const EdgeInsets.symmetric(vertical: 6),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                             child: Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Text(
-                                _errorMessage!,
-                                style: const TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 16,
-                                ),
-                                textAlign: TextAlign.center,
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _line('Date', date),
+                                  _line('Time', it['time_period'] ?? 'N/A'),
+                                  Row(
+                                    children: [
+                                      const Text(
+                                        'Status: ',
+                                        style: TextStyle(fontSize: 12.5),
+                                      ),
+                                      Text(
+                                        statusText,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: statusColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  _line('Student', student),
+                                  // ✅ 15. SHOW APPROVER
+                                  // This was in your original code,
+                                  // but now it will work correctly.
+                                  if (widget.role == 'staff' &&
+                                      approver != null)
+                                    _line('Approver', approver),
+                                  if (note.isNotEmpty) _line('Note', note),
+                                ],
                               ),
                             ),
-                          )
-                        : _filteredHistory.isEmpty
-                            ? Center(
-                                child: Text(
-                                  _allHistory.isEmpty
-                                      ? 'No history found for this room.'
-                                      : 'No history found for these filters.',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.grey.shade600,
-                                  ),
-                                ),
-                              )
-                            : ListView.builder(
-                                itemCount: _filteredHistory.length,
-                                itemBuilder: (context, index) {
-                                  final it = _filteredHistory[index];
-                                  final String status =
-                                      it['status'] as String? ?? 'pending';
-
-                                  Color statusColor;
-                                  String statusText;
-                                  if (status == 'approved') {
-                                    statusColor = Colors.green;
-                                    statusText = 'Approved';
-                                  } else if (status == 'rejected') {
-                                    statusColor = Colors.red;
-                                    statusText = 'Reject';
-                                  } else {
-                                    statusColor = Colors.orange;
-                                    statusText = 'Pending';
-                                  }
-
-                                  final String date = DateTime.parse(
-                                    it['booking_date'],
-                                  )
-                                      .toIso8601String()
-                                      .split('T')[0];
-                                  final String note =
-                                      it['reason'] as String? ?? '';
-                                  final String student =
-                                      it['student_name'] as String? ?? 'N/A';
-
-                                  final String? approver =
-                                      it['approver_name'] as String?;
-
-                                  return Card(
-                                    margin:
-                                        const EdgeInsets.symmetric(vertical: 6),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(10),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          _line('Date', date),
-                                          _line('Time',
-                                              it['time_period'] ?? 'N/A'),
-                                          Row(
-                                            children: [
-                                              const Text(
-                                                'Status: ',
-                                                style: TextStyle(
-                                                    fontSize: 12.5),
-                                              ),
-                                              Text(
-                                                statusText,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: statusColor,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          _line('Student', student),
-                                          if (widget.role == 'staff' &&
-                                              approver != null)
-                                            _line('Approver', approver),
-                                          if (note.isNotEmpty)
-                                            _line('Note', note),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
