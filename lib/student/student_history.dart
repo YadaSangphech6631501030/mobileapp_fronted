@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'dart:async'; // สำหรับ Timer
 import 'dart:convert';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'dart:async'; // <-- เพิ่ม auto refresh
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class StudentHistory extends StatefulWidget {
   final int userId;
@@ -23,7 +25,7 @@ class _StudentHistoryState extends State<StudentHistory> {
   String? _errorMessage;
   late String _baseUrl;
 
-  Timer? _autoRefreshTimer; // <-- Timer auto refresh
+  Timer? _autoRefreshTimer; // auto refresh
 
   @override
   void initState() {
@@ -38,7 +40,7 @@ class _StudentHistoryState extends State<StudentHistory> {
 
     _setBaseUrlAndFetch();
 
-    // 🔥 auto refresh ทุก 10 วินาที
+    // auto refresh ทุก 10 วินาที
     _autoRefreshTimer = Timer.periodic(
       const Duration(seconds: 10),
       (_) => _fetchHistory(),
@@ -48,7 +50,7 @@ class _StudentHistoryState extends State<StudentHistory> {
   @override
   void dispose() {
     _searchCtrl.dispose();
-    _autoRefreshTimer?.cancel(); // <-- important
+    _autoRefreshTimer?.cancel();
     super.dispose();
   }
 
@@ -56,7 +58,7 @@ class _StudentHistoryState extends State<StudentHistory> {
   void _setBaseUrlAndFetch() async {
     String? hostIp = dotenv.env['HOST_IP'];
     if (hostIp == null) {
-      print("HOST_IP not found in .env file. Using fallback 10.0.2.2");
+      debugPrint("HOST_IP not found in .env file. Using fallback 10.0.2.2");
       _baseUrl = 'http://10.0.2.2:3000/api';
     } else {
       _baseUrl = 'http://$hostIp:3000/api';
@@ -64,7 +66,7 @@ class _StudentHistoryState extends State<StudentHistory> {
     _fetchHistory();
   }
 
-  /// Fetches the list of student history
+  /// Fetches the list of student history (ใช้ JWT token)
   Future<void> _fetchHistory() async {
     setState(() {
       _isLoading = true;
@@ -72,11 +74,27 @@ class _StudentHistoryState extends State<StudentHistory> {
     });
 
     try {
-      final uri = Uri.parse(
-        "$_baseUrl/bookings/user/${widget.userId}?role=student",
-      );
+      // ดึง JWT token ที่เก็บตอนล็อกอิน
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token');
 
-      final response = await http.get(uri);
+      if (token == null || token.isEmpty) {
+        setState(() {
+          _errorMessage = 'No token found. Please login again.';
+        });
+        return;
+      }
+
+      // backend ใช้ user จาก token แล้ว แต่เรายังส่ง userId ใน path ได้ตามเดิม
+      final uri = Uri.parse("$_baseUrl/bookings/user/${widget.userId}");
+
+      final response = await http.get(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token', // สำคัญมาก
+        },
+      );
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
@@ -103,8 +121,9 @@ class _StudentHistoryState extends State<StudentHistory> {
         });
       } else {
         setState(() {
+          final body = json.decode(response.body);
           _errorMessage =
-              'Error ${response.statusCode}: ${json.decode(response.body)['error']}';
+              'Error ${response.statusCode}: ${body['error'] ?? 'Unknown error'}';
         });
       }
     } catch (e) {
@@ -131,8 +150,18 @@ class _StudentHistoryState extends State<StudentHistory> {
 
       const months = [
         '',
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
       ];
 
       return '$d ${months[m]} $y';
@@ -140,11 +169,11 @@ class _StudentHistoryState extends State<StudentHistory> {
       return yyyyMMdd;
     }
   }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _allHistory.where((item) {
-      final okSearch =
-          _searchText.isEmpty ||
+      final okSearch = _searchText.isEmpty ||
           (item['room'] as String)
               .toLowerCase()
               .contains(_searchText.toLowerCase());
@@ -312,13 +341,11 @@ class _StudentHistoryState extends State<StudentHistory> {
                                   it['status'] as String == 'Approved';
 
                               return Card(
-                                margin:
-                                    const EdgeInsets.only(bottom: 12),
+                                margin: const EdgeInsets.only(bottom: 12),
                                 elevation: 2,
                                 color: Colors.white,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.all(16),
@@ -328,51 +355,40 @@ class _StudentHistoryState extends State<StudentHistory> {
                                     children: [
                                       Row(
                                         mainAxisAlignment:
-                                            MainAxisAlignment
-                                                .spaceBetween,
+                                            MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(
                                             it['room'] as String,
                                             style: const TextStyle(
-                                              fontWeight:
-                                                  FontWeight.bold,
+                                              fontWeight: FontWeight.bold,
                                               fontSize: 16,
                                             ),
                                           ),
                                           Container(
-                                            padding: const EdgeInsets
-                                                .symmetric(
+                                            padding: const EdgeInsets.symmetric(
                                               horizontal: 8,
                                               vertical: 4,
                                             ),
                                             decoration: BoxDecoration(
                                               color: isApproved
-                                                  ? Colors
-                                                      .green.shade50
-                                                  : Colors
-                                                      .red.shade50,
+                                                  ? Colors.green.shade50
+                                                  : Colors.red.shade50,
                                               borderRadius:
-                                                  BorderRadius
-                                                      .circular(8),
+                                                  BorderRadius.circular(8),
                                               border: Border.all(
                                                 color: isApproved
-                                                    ? Colors.green
-                                                        .shade200
-                                                    : Colors.red
-                                                        .shade200,
+                                                    ? Colors.green.shade200
+                                                    : Colors.red.shade200,
                                               ),
                                             ),
                                             child: Text(
                                               it['status'] as String,
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                fontWeight:
-                                                    FontWeight.bold,
+                                                fontWeight: FontWeight.bold,
                                                 color: isApproved
-                                                    ? Colors.green
-                                                        .shade700
-                                                    : Colors.red
-                                                        .shade700,
+                                                    ? Colors.green.shade700
+                                                    : Colors.red.shade700,
                                               ),
                                             ),
                                           ),
@@ -403,8 +419,7 @@ class _StudentHistoryState extends State<StudentHistory> {
                                       ),
 
                                       if (!isApproved &&
-                                          (it['note'] as String)
-                                              .isNotEmpty)
+                                          (it['note'] as String).isNotEmpty)
                                         ...[
                                           const SizedBox(height: 6),
                                           _buildInfoRow(
@@ -425,6 +440,7 @@ class _StudentHistoryState extends State<StudentHistory> {
       ),
     );
   }
+
   Widget _buildInfoRow(
     IconData icon,
     String label,
@@ -457,8 +473,7 @@ class _StudentHistoryState extends State<StudentHistory> {
                   style: TextStyle(
                     fontWeight: isNote ? FontWeight.w500 : FontWeight.normal,
                     fontStyle: isNote ? FontStyle.italic : FontStyle.normal,
-                    color:
-                        isNote ? Colors.grey.shade700 : Colors.black87,
+                    color: isNote ? Colors.grey.shade700 : Colors.black87,
                   ),
                 ),
               ],
