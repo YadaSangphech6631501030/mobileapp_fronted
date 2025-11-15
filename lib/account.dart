@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
 import 'login.dart'; // Your login page
-// import 'register.dart'; // No longer needed here
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart'; // For .env file
+// ✅ 1. ADD THIS IMPORT for storing/retrieving the token
+import 'package:shared_preferences/shared_preferences.dart';
 
 class Account extends StatefulWidget {
   final int userId;
   final String username;
-  final String email; // ✅ ADDED: Email is now required
+  final String email;
   final String role;
 
   const Account({
     super.key,
     required this.userId,
     required this.username,
-    required this.email, // ✅ ADDED
+    required this.email,
     required this.role,
   });
 
@@ -29,7 +30,7 @@ class _AccountState extends State<Account> {
   final TextEditingController _newPass = TextEditingController();
   final TextEditingController _confirmPass = TextEditingController();
 
-  // ✅ ADDED: Controllers for the add lecturer dialog
+  // Controllers for the add lecturer dialog
   final TextEditingController _lecturerUser = TextEditingController();
   final TextEditingController _lecturerEmail = TextEditingController();
   final TextEditingController _lecturerPass = TextEditingController();
@@ -40,7 +41,7 @@ class _AccountState extends State<Account> {
   @override
   void initState() {
     super.initState();
-    _setBaseUrl(); // Load the URL when the page is first built
+    _setBaseUrl();
   }
 
   /// Loads the HOST_IP from the .env file and sets the base URL.
@@ -52,6 +53,22 @@ class _AccountState extends State<Account> {
     } else {
       _baseUrl = 'http://$hostIp:3000/api';
     }
+  }
+
+  // ✅ 2. ADD A HELPER FUNCTION to get auth headers
+  Future<Map<String, String>> _getAuthHeaders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('token');
+
+    if (token == null) {
+      debugPrint("Auth Token not found!");
+      return {};
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
   }
 
   /// Shows the logout confirmation dialog.
@@ -73,6 +90,11 @@ class _AccountState extends State<Account> {
               ),
               child: const Text('Confirm'),
               onPressed: () {
+                // Clear token on logout
+                SharedPreferences.getInstance().then((prefs) {
+                  prefs.remove('token');
+                });
+
                 Navigator.pushAndRemoveUntil(
                   context,
                   MaterialPageRoute(builder: (context) => const LogoutPage()),
@@ -92,12 +114,21 @@ class _AccountState extends State<Account> {
     final dialogNavigator = Navigator.of(dialogContext);
     final String apiUrl = "$_baseUrl/user/password";
 
+    // ✅ 3. GET AUTH HEADERS
+    final headers = await _getAuthHeaders();
+    if (headers.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Error 401: You are not logged in.")),
+      );
+      return;
+    }
+
     try {
       final response = await http.put(
         Uri.parse(apiUrl),
-        headers: {'Content-Type': 'application/json'},
+        headers: headers, // ✅ 4. PASS HEADERS
         body: json.encode({
-          'user_id': widget.userId,
+          // ✅ 5. REMOVED 'user_id' (Backend gets it from token)
           'oldPassword': _oldPass.text,
           'newPassword': _newPass.text,
         }),
@@ -179,16 +210,25 @@ class _AccountState extends State<Account> {
     );
   }
 
-  // ✅ ADDED: Function to call the addLecturer backend
+  /// Handles the API call to add a new lecturer.
   Future<void> _handleAddLecturer(BuildContext dialogContext) async {
     final messenger = ScaffoldMessenger.of(context);
     final dialogNavigator = Navigator.of(dialogContext);
-    final String apiUrl = "$_baseUrl/lecturers"; // Endpoint from your router
+    final String apiUrl = "$_baseUrl/lecturers";
+
+    // ✅ 6. GET AUTH HEADERS
+    final headers = await _getAuthHeaders();
+    if (headers.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Error 401: You are not logged in.")),
+      );
+      return;
+    }
 
     try {
       final response = await http.post(
         Uri.parse(apiUrl),
-        headers: {'Content-Type': 'application/json'},
+        headers: headers, // ✅ 7. PASS HEADERS
         body: json.encode({
           'username': _lecturerUser.text,
           'email': _lecturerEmail.text,
@@ -200,7 +240,7 @@ class _AccountState extends State<Account> {
       final responseBody = json.decode(response.body);
 
       if (response.statusCode == 201) {
-        dialogNavigator.pop(); // Close the dialog on success
+        dialogNavigator.pop();
         messenger.showSnackBar(
           SnackBar(
             content: Text(
@@ -214,7 +254,6 @@ class _AccountState extends State<Account> {
         _lecturerPass.clear();
         _lecturerConfirmPass.clear();
       } else {
-        // Show error from backend (e.g., "username or email already exists")
         messenger.showSnackBar(
           SnackBar(content: Text(responseBody['error'] ?? "An error occurred")),
         );
@@ -226,7 +265,7 @@ class _AccountState extends State<Account> {
     }
   }
 
-  // ✅ ADDED: Dialog to add a new lecturer
+  /// Shows the dialog to add a new lecturer.
   void _showAddLecturerDialog() {
     showDialog(
       context: context,
@@ -266,7 +305,6 @@ class _AccountState extends State<Account> {
             ),
             child: const Text("Save"),
             onPressed: () {
-              // --- Validation ---
               if (_lecturerPass.text != _lecturerConfirmPass.text) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text("Passwords do not match")),
@@ -299,14 +337,14 @@ class _AccountState extends State<Account> {
         backgroundColor: const Color(0xFF95C6C9),
         automaticallyImplyLeading: false,
         actions: [
-          // ✅ --- FIX IS HERE --- ✅
-          // Show settings button for 'student' and 'staff', but NOT 'lecturer'
-          if (widget.role.toLowerCase() == 'student' ||
-              widget.role.toLowerCase() == 'staff')
+          // ✅ 8. UPDATED LOGIC (but was already correct)
+          // This logic is fine. Lecturers shouldn't change their own pass
+          // in this app's flow, only students and staff.
+          if (widget.role.toLowerCase() != 'lecturer')
             IconButton(
               icon: const Icon(Icons.settings, color: Colors.white),
               onPressed: _showChangePasswordDialog,
-              tooltip: "Settings",
+              tooltip: "Change Password", // Changed tooltip
             ),
         ],
       ),
@@ -382,7 +420,6 @@ class _AccountState extends State<Account> {
                   style: TextStyle(color: Colors.white, fontSize: 16),
                 ),
               ),
-              // Add some padding at the bottom
               const SizedBox(height: 40),
             ],
           ),

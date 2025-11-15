@@ -6,7 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 const String _fontFamily = 'Roboto';
 
-//Time slot
+// ---------------- TIME SLOT MODEL ----------------
 class TimeSlot {
   final int slotId;
   final String timePeriod;
@@ -19,18 +19,23 @@ class TimeSlot {
   });
 
   factory TimeSlot.fromJson(Map<String, dynamic> json) {
+    // รองรับทั้ง key status (จาก all-slots-today เดิม) และ time_slot_status (จาก /rooms/:id/slots)
+    final rawStatus =
+        (json['status'] ?? json['time_slot_status'] ?? 'Free') as String;
+
     return TimeSlot(
       slotId: json['slot_id'] as int,
       timePeriod: json['time_period'] as String,
-      status: json['status'] as String,
+      status: rawStatus,
     );
   }
 }
 
+// ---------------- ROOM MODEL ----------------
 class Room {
   final int roomId;
   final String roomName;
-  final String status;
+  final String status; // Available / Disable
   final List<TimeSlot> timeSlots;
 
   Room({
@@ -39,20 +44,6 @@ class Room {
     required this.status,
     required this.timeSlots,
   });
-
-  factory Room.fromJson(Map<String, dynamic> json) {
-    var slotsFromJson = json['timeSlots'] as List;
-    List<TimeSlot> slotList = slotsFromJson
-        .map((slotJson) => TimeSlot.fromJson(slotJson))
-        .toList();
-
-    return Room(
-      roomId: json['room_id'] as int,
-      roomName: json['roomName'] as String,
-      status: json['status'] as String,
-      timeSlots: slotList,
-    );
-  }
 }
 
 class LecturerDashboard extends StatefulWidget {
@@ -63,44 +54,41 @@ class LecturerDashboard extends StatefulWidget {
 }
 
 class _LecturerDashboardState extends State<LecturerDashboard> {
-  final String _apiUrl =
-      "http://${dotenv.env['HOST_IP']}:3000/api/rooms/all-slots-today";
+  late final String _baseUrl;
 
   List<Room> _rooms = [];
   bool _isLoading = true;
   String? _error;
   Timer? _pollingTimer;
 
-  // 🔧 FIX 1 & 2: Declare Search variables
+  // Search & filter
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-
-  // 🔧 FIX 3: Declare Status Filter variable
   String? _statusFilter;
 
   @override
-void initState() {
-  super.initState();
+  void initState() {
+    super.initState();
 
-  final hostIp = dotenv.env['HOST_IP'];
-  debugPrint('LecturerDashboard.initState() HOST_IP=${hostIp ?? "null"}');
+    final hostIp = dotenv.env['HOST_IP'];
+    debugPrint('LecturerDashboard.initState() HOST_IP=${hostIp ?? "null"}');
+    _baseUrl = 'http://${hostIp ?? "10.0.2.2"}:3000/api';
 
-  _fetchRooms();
-  _startPolling();
+    _fetchRooms();
+    _startPolling();
 
-  _searchController.addListener(() {
-    if (!mounted) return;
-    setState(() {
-      _searchQuery = _searchController.text;
+    _searchController.addListener(() {
+      if (!mounted) return;
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
     });
-  });
-}
-
+  }
 
   @override
   void dispose() {
     _pollingTimer?.cancel();
-    _searchController.dispose(); // 🔧 FIX 1 (continued): Dispose controller
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -113,6 +101,7 @@ void initState() {
     });
   }
 
+  // ---------------- FETCH ROOMS + SLOTS ----------------
   Future<void> _fetchRooms({bool showLoadingSpinner = true}) async {
     if (showLoadingSpinner) {
       setState(() {
@@ -122,45 +111,78 @@ void initState() {
     }
 
     try {
-      final response = await http
-          .get(Uri.parse(_apiUrl))
+      // 1) ดึงรายชื่อห้องจาก /rooms (PUBLIC)
+      final roomsRes = await http
+          .get(Uri.parse('$_baseUrl/rooms'))
           .timeout(const Duration(seconds: 10));
 
-      if (response.statusCode == 200) {
-        List<dynamic> jsonList = json.decode(response.body);
-        if (mounted) {
-          setState(() {
-            _rooms = jsonList.map((json) => Room.fromJson(json)).toList();
-            _isLoading = false;
-            _error = null;
-          });
-        }
-      } else {
+      if (roomsRes.statusCode != 200) {
         throw Exception(
-          'Failed to load rooms (Status code: ${response.statusCode})',
+            'Failed to load rooms (Status code: ${roomsRes.statusCode})');
+      }
+
+      final List<dynamic> roomsJson = json.decode(roomsRes.body);
+
+      // 2) สำหรับแต่ละห้อง ไปดึง time slots จาก /rooms/:roomId/slots (PUBLIC)
+      final List<Room> loadedRooms = [];
+      for (final roomJson in roomsJson) {
+        final int roomId = roomJson['room_id'] as int;
+        final String roomName = roomJson['room_name'] as String;
+        final String status = roomJson['status'] as String;
+
+        List<TimeSlot> slots = [];
+        try {
+          final slotsRes = await http
+              .get(Uri.parse('$_baseUrl/rooms/$roomId/slots'))
+              .timeout(const Duration(seconds: 10));
+
+          if (slotsRes.statusCode == 200) {
+            final List<dynamic> slotsJson = json.decode(slotsRes.body);
+            slots = slotsJson
+                .map((s) => TimeSlot.fromJson(s as Map<String, dynamic>))
+                .toList();
+          } else {
+            debugPrint(
+                'Failed to load slots for room $roomId: ${slotsRes.statusCode}');
+          }
+        } catch (e) {
+          debugPrint('Error loading slots for room $roomId: $e');
+        }
+
+        loadedRooms.add(
+          Room(
+            roomId: roomId,
+            roomName: roomName,
+            status: status,
+            timeSlots: slots,
+          ),
         );
       }
+
+      if (!mounted) return;
+      setState(() {
+        _rooms = loadedRooms;
+        _isLoading = false;
+        _error = null;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          if (showLoadingSpinner) {
-            _isLoading = false;
-            _error = 'Failed to fetch rooms: $e';
-          }
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        if (showLoadingSpinner) {
+          _isLoading = false;
+          _error = 'Failed to fetch rooms: $e';
+        }
+      });
     }
   }
 
-  // --- Search & Filter ---
+  // ---------------- SEARCH & FILTER ----------------
   List<Room> _getFilteredRooms() {
     return _rooms.where((room) {
-      final matchesSearch =
-          _searchQuery.isEmpty ||
+      final matchesSearch = _searchQuery.isEmpty ||
           room.roomName.toLowerCase().contains(_searchQuery.toLowerCase());
 
-      final matchesStatus =
-          _statusFilter == null ||
+      final matchesStatus = _statusFilter == null ||
           room.timeSlots.any((slot) {
             if (_statusFilter == 'Free') {
               return slot.status == 'Free' || slot.status == 'Available';
@@ -202,30 +224,14 @@ void initState() {
                 ),
               ),
               _buildFilterOption('All', Icons.clear_all, null, null),
+              _buildFilterOption('Free', Icons.check_circle, Colors.green,
+                  'Free'), // Free/Available
+              _buildFilterOption('Reserved', Icons.event_busy, Colors.orange,
+                  'Reserved'),
               _buildFilterOption(
-                'Free',
-                Icons.check_circle,
-                Colors.green,
-                'Free',
-              ),
+                  'Pending', Icons.pending_actions, Colors.blue, 'Pending'),
               _buildFilterOption(
-                'Reserved',
-                Icons.event_busy,
-                Colors.orange,
-                'Reserved',
-              ),
-              _buildFilterOption(
-                'Pending',
-                Icons.pending_actions,
-                Colors.blue,
-                'Pending',
-              ),
-              _buildFilterOption(
-                'Disabled',
-                Icons.block,
-                Colors.red,
-                'Disable', // This matches 'case Disable'
-              ),
+                  'Disabled', Icons.block, Colors.red, 'Disable'),
               const SizedBox(height: 20),
             ],
           ),
@@ -270,7 +276,7 @@ void initState() {
     });
   }
 
-  // --- Status Count ---
+  // ---------------- STATUS COUNT ----------------
   Map<String, int> _calculateStatusCounts(List<Room> rooms) {
     int free = 0;
     int reserved = 0;
@@ -281,7 +287,7 @@ void initState() {
       for (var slot in room.timeSlots) {
         switch (slot.status) {
           case 'Free':
-          case 'Available': // Also count 'Available' as 'Free'
+          case 'Available':
             free++;
             break;
           case 'Reserved':
@@ -321,11 +327,11 @@ void initState() {
     }
   }
 
+  // ---------------- UI ----------------
   @override
   Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(
-      context,
-    ).textTheme.apply(fontFamily: _fontFamily);
+    final TextTheme textTheme =
+        Theme.of(context).textTheme.apply(fontFamily: _fontFamily);
 
     final filteredRooms = _getFilteredRooms();
 
@@ -353,7 +359,6 @@ void initState() {
             child: Column(
               children: [
                 const SizedBox(height: 12),
-                // 🔧 FIX 5: Pass filteredRooms to the method
                 _buildBodyContent(filteredRooms, textTheme),
               ],
             ),
@@ -363,7 +368,6 @@ void initState() {
     );
   }
 
-  // 🔧 FIX 5: Update method signature
   Widget _buildBodyContent(List<Room> filteredRooms, TextTheme textTheme) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -392,15 +396,13 @@ void initState() {
       );
     }
 
-    // 🔧 FIX 4: Handle empty state *without* setState
     String emptyRoomMessage = "";
     if (filteredRooms.isEmpty) {
       emptyRoomMessage = "No rooms found";
     }
 
-    final counts = _calculateStatusCounts(
-      _rooms,
-    ); // Calculate counts on *all* rooms
+    final counts = _calculateStatusCounts(_rooms);
+
     return _buildDashboardBody(
       filteredRooms,
       counts,
@@ -410,10 +412,10 @@ void initState() {
   }
 
   Widget _buildDashboardBody(
-    List<Room> rooms, // These are the *filtered* rooms for the list
-    Map<String, int> counts, // These are the counts from *all* rooms
+    List<Room> rooms,
+    Map<String, int> counts,
     TextTheme textTheme,
-    String emptyRoomMessage, // 🔧 FIX 4: Use the passed message
+    String emptyRoomMessage,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,34 +427,22 @@ void initState() {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
+            _buildStatusCard(Icons.groups_outlined, 'Free', counts['free']!,
+                Colors.green.shade400, textTheme),
             _buildStatusCard(
-              Icons.groups_outlined,
-              'Free',
-              counts['free']!,
-              Colors.green.shade400,
-              textTheme,
-            ),
+                Icons.calendar_month_outlined,
+                'Reserved',
+                counts['reserved']!,
+                const Color(0xFFEFAE20),
+                textTheme),
             _buildStatusCard(
-              Icons.calendar_month_outlined,
-              'Reserved',
-              counts['reserved']!,
-              const Color(0xFFEFAE20),
-              textTheme,
-            ),
-            _buildStatusCard(
-              Icons.pending_actions_outlined,
-              'Pending',
-              counts['pending']!,
-              const Color(0xFF44D0FF),
-              textTheme,
-            ),
-            _buildStatusCard(
-              Icons.block,
-              'Disabled',
-              counts['disable']!,
-              Colors.red.shade400,
-              textTheme,
-            ),
+                Icons.pending_actions_outlined,
+                'Pending',
+                counts['pending']!,
+                const Color(0xFF44D0FF),
+                textTheme),
+            _buildStatusCard(Icons.block, 'Disabled', counts['disable']!,
+                Colors.red.shade400, textTheme),
           ],
         ),
         const SizedBox(height: 24),
@@ -460,13 +450,12 @@ void initState() {
           'Room',
           style: textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 12), // Added space
-        // 🔍 Search Bar + Filter Button
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
               child: TextField(
-                controller: _searchController, // 🔧 FIX 2: Use controller
+                controller: _searchController,
                 decoration: InputDecoration(
                   hintText: 'Search room',
                   prefixIcon: const Icon(
@@ -475,7 +464,8 @@ void initState() {
                   ),
                   filled: true,
                   fillColor: const Color(0xFFE0F2F1),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 0),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide.none,
@@ -497,9 +487,6 @@ void initState() {
             ),
           ],
         ),
-
-        // 🔧 FIX 6: Re-ordered logic
-        // Active filter chip (Always show if filter is active)
         if (_statusFilter != null)
           Padding(
             padding: const EdgeInsets.only(top: 8.0),
@@ -511,16 +498,15 @@ void initState() {
                   _statusFilter == 'Free'
                       ? Icons.check_circle
                       : _statusFilter == 'Pending'
-                      ? Icons.pending_actions
-                      : _statusFilter == 'Reserved'
-                      ? Icons.event_busy
-                      : Icons.block,
+                          ? Icons.pending_actions
+                          : _statusFilter == 'Reserved'
+                              ? Icons.event_busy
+                              : Icons.block,
                   size: 16,
                   color: _getStatusColor(_statusFilter!),
                 ),
-                backgroundColor: _getStatusColor(
-                  _statusFilter!,
-                ).withOpacity(0.15),
+                backgroundColor:
+                    _getStatusColor(_statusFilter!).withOpacity(0.15),
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: _getStatusColor(_statusFilter!),
@@ -530,8 +516,6 @@ void initState() {
               ),
             ),
           ),
-
-        // 🔧 FIX 6: Show "No rooms" message if message is not empty
         if (emptyRoomMessage.isNotEmpty)
           Center(
             child: Padding(
@@ -542,7 +526,6 @@ void initState() {
               ),
             ),
           ),
-
         const SizedBox(height: 12),
         ListView.builder(
           itemCount: rooms.length,
@@ -581,8 +564,9 @@ void initState() {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: double.infinity, // Ensure container fills width
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            width: double.infinity,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
               color: roomHeaderColor,
               borderRadius: const BorderRadius.only(
@@ -598,8 +582,6 @@ void initState() {
               ),
             ),
           ),
-
-          // List of Time Slots
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -614,7 +596,7 @@ void initState() {
   }
 
   Widget _buildTimeSlotRow(TimeSlot slot, TextTheme textTheme) {
-    String displayStatus = slot.status;
+    final String displayStatus = slot.status;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -634,12 +616,11 @@ void initState() {
                 'Status: ',
                 style: textTheme.bodySmall!.copyWith(color: Colors.black54),
               ),
-              // 🔧 FIX 7: Use the displayStatus variable
               Text(
                 displayStatus,
                 style: textTheme.bodySmall!.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: _getStatusColor(slot.status),
+                  color: _getStatusColor(displayStatus),
                 ),
               ),
             ],

@@ -38,6 +38,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.5.0
   flutter_dotenv: ^5.0.2
+  shared_preferences: ^2.2.3  # <-- ADD THIS
+  jwt_decoder: ^2.0.1           # <-- ADD THIS
 
 dev_dependencies:
   flutter_test:
