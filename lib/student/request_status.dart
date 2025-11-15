@@ -6,9 +6,10 @@ import 'dart:io'; // For SocketException
 
 import '../models/booking_model.dart'; // Import the new booking model
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+// ✅ 1. IMPORT SharedPreferences
+import 'package:shared_preferences/shared_preferences.dart';
 
 class RequestStatus extends StatefulWidget {
-  // We now require the userId and role to fetch the correct data
   final int userId;
   final String role;
 
@@ -31,63 +32,95 @@ class _RequestStatusState extends State<RequestStatus> {
   void initState() {
     super.initState();
     _setBaseUrl();
-    _fetchBookings(); 
+    _fetchBookings();
     _startAutoRefresh();
   }
 
   @override
   void dispose() {
-  
     _pollingTimer?.cancel();
     super.dispose();
   }
 
-
   void _startAutoRefresh() {
     _pollingTimer?.cancel();
+    // 10 seconds is a reasonable refresh interval. 1s is too fast.
     _pollingTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
       if (!mounted) return;
       if (!_isLoading) {
-        _fetchBookings();
+        // Pass false to prevent full-screen loader on auto-refresh
+        _fetchBookings(showFullLoading: false);
       }
     });
   }
 
   void _setBaseUrl() {
-    // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
-    String? hostIp = dotenv.env['HOST_IP']; // <-- Your IP
+    String? hostIp = dotenv.env['HOST_IP'];
     _baseUrl = 'http://$hostIp:3000/api';
   }
 
-  Future<void> _fetchBookings() async {
-    try {
+  // ✅ 2. ADD HELPER FUNCTION to get auth headers
+  Future<Map<String, String>> _getAuthHeaders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('token');
+
+    if (token == null) {
+      debugPrint("Auth Token not found!");
+      return {};
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  Future<void> _fetchBookings({bool showFullLoading = true}) async {
+    // Only show full-screen loader on initial load or pull-to-refresh
+    if (showFullLoading) {
       setState(() {
         _isLoading = true;
         _errorMessage = null;
       });
+    }
 
-      // --- This is the live API call logic ---
+    try {
+      // ✅ 3. CLEAN UP URL
+      // The backend route is /bookings/user/:userId
+      // The `role` query param is no longer needed.
+      // The :userId param is also ignored by the backend but is required by the router.
       final uri = Uri.parse(
-        '$_baseUrl/bookings/user/${widget.userId}?role=${widget.role}',
+        '$_baseUrl/bookings/user/${widget.userId}',
       );
 
-      final response = await http.get(uri);
+      // ✅ 4. GET AUTH HEADERS
+      final headers = await _getAuthHeaders();
+      if (headers.isEmpty && mounted) {
+        setState(() {
+          _errorMessage = "Error 401: You are not logged in.";
+          _isLoading = false;
+        });
+        return;
+      }
+
+      // ✅ 5. PASS HEADERS to the request
+      final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
+        if (!mounted) return;
         final List<Booking> loadedBookings = bookingFromJson(response.body);
         setState(() {
           _allBookings = loadedBookings;
           _isLoading = false;
+          _errorMessage = null; // Clear error on success
         });
       } else {
-        // Handle non-200 responses
-        // Try to parse an error message from the API body
         String errorMsg =
             'Failed to load bookings (Status Code: ${response.statusCode})';
         try {
           final data = json.decode(response.body);
           if (data['error'] != null) {
-            errorMsg = data['error'];
+            errorMsg = 'Error ${response.statusCode}: ${data['error']}';
           }
         } catch (e) {
           // Could not parse JSON, use default error
@@ -99,12 +132,14 @@ class _RequestStatusState extends State<RequestStatus> {
         });
       }
     } on SocketException {
+      if (!showFullLoading) return; // Don't show error for background fail
       setState(() {
         _errorMessage =
             'Network error. Please check your connection and the IP address.';
         _isLoading = false;
       });
     } catch (e) {
+      if (!showFullLoading) return;
       setState(() {
         _errorMessage = 'An unexpected error occurred: $e';
         _isLoading = false;
@@ -132,7 +167,7 @@ class _RequestStatusState extends State<RequestStatus> {
               ),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: _fetchBookings,
+                onPressed: () => _fetchBookings(),
                 child: const Text('Try Again'),
               ),
             ],
@@ -148,13 +183,11 @@ class _RequestStatusState extends State<RequestStatus> {
 
     if (pendingRequests.isEmpty) {
       return RefreshIndicator(
-        onRefresh: _fetchBookings, // Allow pull-to-refresh
+        onRefresh: () => _fetchBookings(), // Allow pull-to-refresh
         child: ListView(
-          // Wrap in ListView to enable pull-to-refresh
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             Container(
-              // Container to center the text
               height: MediaQuery.of(context).size.height * 0.7,
               alignment: Alignment.center,
               child: const Text(
@@ -169,7 +202,7 @@ class _RequestStatusState extends State<RequestStatus> {
 
     // --- Show the list ---
     return RefreshIndicator(
-      onRefresh: _fetchBookings, // Allow pull-to-refresh
+      onRefresh: () => _fetchBookings(), // Allow pull-to-refresh
       child: ListView.builder(
         padding: const EdgeInsets.all(10),
         itemCount: pendingRequests.length,
