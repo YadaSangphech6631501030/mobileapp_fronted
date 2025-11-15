@@ -4,6 +4,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+// ✅ 1. IMPORT SharedPreferences
+import 'package:shared_preferences/shared_preferences.dart';
 
 // --- Data Model ---
 class Room {
@@ -31,7 +33,6 @@ class Room {
 
 // --- Main Widget ---
 class StaffRoomManagement extends StatefulWidget {
-  // ✅ 1. Added userId to accept it from the navigation page
   final int userId;
 
   const StaffRoomManagement({super.key, required this.userId});
@@ -41,14 +42,14 @@ class StaffRoomManagement extends StatefulWidget {
 }
 
 class _StaffRoomManagementState extends State<StaffRoomManagement> {
-  late String _baseUrl; // will be set dynamically
+  late String _baseUrl;
 
-  List<Room> _allRooms = []; // Renamed for clarity
-  String _searchQuery = ''; // State for search query
+  List<Room> _allRooms = [];
+  String _searchQuery = '';
   bool _isLoading = true;
   String? _error;
 
-  Timer? _autoRefreshTimer; // 👈 ใช้สำหรับ auto refresh
+  Timer? _autoRefreshTimer;
 
   @override
   void initState() {
@@ -56,42 +57,59 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     _setBaseUrl();
     _fetchRooms();
 
-    // 👇 เริ่ม auto refresh: ให้โหลดห้องใหม่ทุก 3 วินาที
-    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      // ถ้ากำลังโหลดอยู่แล้ว ไม่ต้องยิงซ้ำ
+    // Auto-refresh every 8 seconds (1s is too fast and causes flashing)
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 8), (timer) {
       if (!mounted || _isLoading) return;
-      _fetchRooms(); // จะไม่โชว์ full loading เพราะเราคุมใน _fetchRooms อีกทีได้ถ้าต้องการ
+      _fetchRooms(isBackgroundRefresh: true); // Background refresh
     });
   }
 
   @override
   void dispose() {
-    // 👇 ยกเลิก timer กัน memory leak
     _autoRefreshTimer?.cancel();
     super.dispose();
   }
 
-  // --- Detect Correct Base URL ---
   void _setBaseUrl() {
-    // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
-    String? hostIp = dotenv.env['HOST_IP']; // <-- Your IP
+    String? hostIp = dotenv.env['HOST_IP'];
     _baseUrl = 'http://$hostIp:3000/api';
+  }
+
+  // ✅ 2. ADD HELPER FUNCTION to get auth headers
+  Future<Map<String, String>> _getAuthHeaders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('token');
+
+    if (token == null) {
+      debugPrint("Auth Token not found for staff management!");
+      return {};
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
   }
 
   // --- API METHODS ---
 
-  Future<void> _fetchRooms() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+  Future<void> _fetchRooms({bool isBackgroundRefresh = false}) async {
+    // Only show full-page loading on initial load
+    if (!isBackgroundRefresh) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
 
     try {
+      // This is a PUBLIC route, so no headers are needed.
       final response = await http
           .get(Uri.parse('$_baseUrl/rooms'))
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
+        if (!mounted) return;
         final List<dynamic> data = json.decode(response.body);
         setState(() {
           _allRooms = data.map((json) => Room.fromJson(json)).toList();
@@ -101,56 +119,66 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
         throw HttpException('Server returned status ${response.statusCode}');
       }
     } on SocketException {
+      if (isBackgroundRefresh) return; // Don't show error for background fail
       setState(() {
         _isLoading = false;
         _error =
             'Network error. Please check your connection and the IP address.';
       });
-      _showErrorSnackbar(_error!);
     } on TimeoutException {
+      if (isBackgroundRefresh) return;
       setState(() {
         _isLoading = false;
         _error = 'Connection timed out. Try again later.';
       });
-      _showErrorSnackbar(_error!);
     } on FormatException {
+      if (isBackgroundRefresh) return;
       setState(() {
         _isLoading = false;
         _error = 'Invalid response format from server.';
       });
-      _showErrorSnackbar(_error!);
     } catch (e) {
+      if (isBackgroundRefresh) return;
       setState(() {
         _isLoading = false;
         _error = 'Unexpected error: $e';
       });
-      _showErrorSnackbar(_error!);
     }
   }
 
   Future<void> _addRoom(String name, String? description, String status) async {
+    // ✅ 3. GET AUTH HEADERS
+    final headers = await _getAuthHeaders();
+    if (headers.isEmpty) {
+      _showErrorSnackbar("Error 401: You are not logged in.");
+      return;
+    }
+
     try {
       final response = await http
           .post(
             Uri.parse('$_baseUrl/rooms'),
-            headers: {'Content-Type': 'application/json'},
+            headers: headers, // ✅ 4. PASS HEADERS
             body: json.encode({
               'room_name': name,
               'room_description': description?.isNotEmpty ?? false
                   ? description
                   : null,
               'status': status,
-              // ✅ 2. Send the staff's userId (received from the widget)
-              'created_by': widget.userId,
+              // ✅ 5. REMOVED 'created_by'
+              // The backend gets this from the token now.
             }),
           )
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 201) {
-        _fetchRooms();
+        _fetchRooms(isBackgroundRefresh: true);
         _showSuccessSnackbar("Room '$name' added successfully.");
       } else {
-        throw HttpException('Failed to add room: ${response.statusCode}');
+        final errorBody = json.decode(response.body);
+        throw HttpException(
+          'Failed to add room: ${errorBody['error'] ?? response.statusCode}',
+        );
       }
     } on SocketException {
       _showErrorSnackbar('Cannot connect to server.');
@@ -167,11 +195,18 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     String? description,
     String status,
   ) async {
+    // ✅ 6. GET AUTH HEADERS
+    final headers = await _getAuthHeaders();
+    if (headers.isEmpty) {
+      _showErrorSnackbar("Error 401: You are not logged in.");
+      return;
+    }
+
     try {
       final response = await http
           .put(
             Uri.parse('$_baseUrl/rooms/$roomId'),
-            headers: {'Content-Type': 'application/json'},
+            headers: headers, // ✅ 7. PASS HEADERS
             body: json.encode({
               'room_name': name,
               'room_description': description?.isNotEmpty ?? false
@@ -183,10 +218,13 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        _fetchRooms();
+        _fetchRooms(isBackgroundRefresh: true);
         _showSuccessSnackbar("Room '$name' updated successfully.");
       } else {
-        throw HttpException('Failed to update room: ${response.statusCode}');
+        final errorBody = json.decode(response.body);
+        throw HttpException(
+          'Failed to update room: ${errorBody['error'] ?? response.statusCode}',
+        );
       }
     } on SocketException {
       _showErrorSnackbar('Cannot connect to server.');
@@ -198,16 +236,29 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   }
 
   Future<void> _deleteRoom(int roomId, String roomName) async {
+    // ✅ 8. GET AUTH HEADERS
+    final headers = await _getAuthHeaders();
+    if (headers.isEmpty) {
+      _showErrorSnackbar("Error 401: You are not logged in.");
+      return;
+    }
+
     try {
       final response = await http
-          .delete(Uri.parse('$_baseUrl/rooms/$roomId'))
+          .delete(
+            Uri.parse('$_baseUrl/rooms/$roomId'),
+            headers: headers, // ✅ 9. PASS HEADERS
+          )
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        _fetchRooms();
+        _fetchRooms(isBackgroundRefresh: true);
         _showSuccessSnackbar("Room '$roomName' deleted successfully.");
       } else {
-        throw HttpException('Failed to delete room: ${response.statusCode}');
+        final errorBody = json.decode(response.body);
+        throw HttpException(
+          'Failed to delete room: ${errorBody['error'] ?? response.statusCode}',
+        );
       }
     } on SocketException {
       _showErrorSnackbar('Cannot connect to server.');
@@ -254,7 +305,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
             const SizedBox(height: 10),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: _fetchRooms,
+                onRefresh: () => _fetchRooms(), // Manual refresh
                 child: _buildRoomList(),
               ),
             ),
@@ -331,7 +382,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
               ),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: _fetchRooms,
+                onPressed: () => _fetchRooms(), // Pass no params
                 child: const Text('Try Again'),
               ),
             ],
