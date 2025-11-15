@@ -4,11 +4,13 @@ import 'dart:io'; // For SocketException
 import 'package:http/http.dart' as http; // For API calls
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // ✅ ใช้ดึง token
+
 import '../models/room_model.dart';
 import 'request_status.dart'; // Import the destination page
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-// --- ADDED: A model to parse the time slot data from the API ---
+// --- MODEL สำหรับ time slot จาก API ---
 class TimeSlot {
   final int slotId;
   final int roomId;
@@ -27,18 +29,15 @@ class TimeSlot {
       slotId: json['slot_id'],
       roomId: json['room_id'],
       timePeriod: json['time_period'],
-      // Matches the 'as time_slot_status' alias in your API query
       status: json['time_slot_status'],
     );
   }
 
-  // Helper to format the time_period to match the UI's expectation
   // "08:00-10:00" -> "08:00 - 10:00"
   String get formattedTimePeriod {
     return timePeriod.replaceAll('-', ' - ');
   }
 }
-// --- END OF ADDED MODEL ---
 
 class BookingPage extends StatefulWidget {
   final Room room;
@@ -56,33 +55,32 @@ class _BookingPageState extends State<BookingPage> {
   late String currentDate;
   late String currentTime;
 
-  late Timer timer;                // ใช้อัพเดทเวลา
-  Timer? _slotRefreshTimer;        // 🔁 ใช้ auto refresh slot
+  late Timer timer; // ใช้อัพเดทเวลา
+  Timer? _slotRefreshTimer; // 🔁 auto refresh slot
 
-  late final String _baseUrl; // For API
+  late String _baseUrl; // For API
   bool _isBooking = false; // Loading state for booking
 
-  // --- CHANGED: These are now populated from the API ---
+  // --- time slot state ---
   bool _isLoadingSlots = true;
   String? _slotFetchError;
   Map<String, int> timeSlots = {}; // '08:00 - 10:00': slot_id
   Map<int, String> timeSlotStatus = {}; // slot_id: status
-  // --- END OF CHANGES ---
 
   @override
   void initState() {
     super.initState();
     _setBaseUrl();
     _updateDateTime();
-    _fetchTimeSlots(); // ครั้งแรกตอนเข้าเพจ
+    _fetchTimeSlots(); // โหลดรอบแรก
 
-    // ⏱ อัพเดทเวลาในหัวการ์ดทุก 1 วิ
+    // อัพเดทนาฬิกาบนหน้า ทุก 1 วิ
     timer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _updateDateTime(),
     );
 
-    // 🔁 AUTO REFRESH SLOT ทุก 10 วิ (ไม่ไปกระตุก UI)
+    // auto refresh slot ทุก 10 วิ
     _slotRefreshTimer = Timer.periodic(
       const Duration(seconds: 10),
       (_) {
@@ -94,15 +92,17 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   void _setBaseUrl() {
-    // --- USE YOUR COMPUTER'S WI-FI IP HERE ---
-    String? hostIp = dotenv.env['HOST_IP']; // <-- Your IP
-    _baseUrl = 'http://$hostIp:3000/api';
+    String? hostIp = dotenv.env['HOST_IP'];
+    if (hostIp == null || hostIp.isEmpty) {
+      debugPrint("HOST_IP not found. Using fallback 10.0.2.2");
+      _baseUrl = 'http://10.0.2.2:3000/api';
+    } else {
+      _baseUrl = 'http://$hostIp:3000/api';
+    }
   }
 
-  // --- NEW FUNCTION: To fetch time slots from the API ---
+  // ดึง time slots จาก backend (public ไม่ต้องใช้ token)
   Future<void> _fetchTimeSlots() async {
-    // Only show loading indicator on first load
-    // On refresh, the RefreshIndicator shows its own spinner
     if (_isLoadingSlots) {
       setState(() {
         _slotFetchError = null;
@@ -126,12 +126,10 @@ class _BookingPageState extends State<BookingPage> {
         final List<TimeSlot> fetchedSlots =
             data.map((json) => TimeSlot.fromJson(json)).toList();
 
-        // Temporary maps to hold new data
         final Map<String, int> newTimeSlots = {};
         final Map<int, String> newTimeSlotStatus = {};
 
         for (var slot in fetchedSlots) {
-          // Use the helper to format the key, e.g., "08:00 - 10:00"
           newTimeSlots[slot.formattedTimePeriod] = slot.slotId;
           newTimeSlotStatus[slot.slotId] = slot.status;
         }
@@ -162,7 +160,6 @@ class _BookingPageState extends State<BookingPage> {
       });
     }
   }
-  // --- END OF NEW FUNCTION ---
 
   void _updateDateTime() {
     final now = DateTime.now();
@@ -175,7 +172,7 @@ class _BookingPageState extends State<BookingPage> {
   @override
   void dispose() {
     timer.cancel();
-    _slotRefreshTimer?.cancel(); // 🔁 ยกเลิก auto refresh ด้วย
+    _slotRefreshTimer?.cancel();
     super.dispose();
   }
 
@@ -194,45 +191,59 @@ class _BookingPageState extends State<BookingPage> {
     }
   }
 
-  // Make 'reason' nullable
+  /// ✅ ใช้ JWT token ในการจอง (ไม่ใช้ user_id จาก body แล้ว)
   Future<void> _createBooking(int slotId, String? reason) async {
     setState(() => _isBooking = true);
 
     final String apiUrl = '$_baseUrl/bookings';
-    final body = json.encode({
-      'user_id': widget.userId,
-      'room_id': widget.room.roomId,
-      'slot_id': slotId,
-      'booking_date': currentDate,
-      'reason': reason, // This will be null, and your API handles it
-    });
 
     try {
+      // ดึง token จาก SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token');
+
+      if (token == null || token.isEmpty) {
+        setState(() => _isBooking = false);
+        Navigator.pop(context); // ปิด dialog
+        _showErrorDialog('No token found. Please login again.');
+        return;
+      }
+
+      final body = json.encode({
+        // ❌ ไม่ต้องส่ง user_id เพราะ backend ดูจาก token แล้ว
+        'room_id': widget.room.roomId,
+        'slot_id': slotId,
+        'booking_date': currentDate, // controller ยัง require field นี้อยู่
+        'reason': reason,            // สามารถเป็น null ได้
+      });
+
       final response = await http.post(
         Uri.parse(apiUrl),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token', // 🔥 สำคัญสุด
+        },
         body: body,
       );
 
       setState(() => _isBooking = false);
       if (!mounted) return;
 
-      // Close the dialog
+      // ปิด dialog ยืนยัน
       Navigator.pop(context);
 
       if (response.statusCode == 201) {
-        // --- NAVIGATION ---
-        // This is "page replacement". It replaces BookingPage with RequestStatus.
+        // ไปหน้า RequestStatus แทน BookingPage
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (context) => RequestStatus(
               userId: widget.userId,
-              role: 'student', // Assuming role is student
+              role: 'student',
             ),
           ),
         );
-        // Show a success message on the *new* page
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Booking request sent successfully!'),
@@ -240,17 +251,16 @@ class _BookingPageState extends State<BookingPage> {
           ),
         );
       } else {
-        // Show error on the *current* page
         final data = json.decode(response.body);
         _showErrorDialog(data['error'] ?? 'Failed to send request.');
       }
     } on SocketException {
       setState(() => _isBooking = false);
-      Navigator.pop(context); // Close dialog
+      Navigator.pop(context);
       _showErrorDialog('Network error. Check your connection and IP.');
     } catch (e) {
       setState(() => _isBooking = false);
-      Navigator.pop(context); // Close dialog
+      Navigator.pop(context);
       _showErrorDialog('An unexpected error occurred: $e');
     }
   }
@@ -276,8 +286,6 @@ class _BookingPageState extends State<BookingPage> {
   void _showConfirmDialog() {
     final selectedTimePeriod = timeSlots.keys.elementAt(selectedSlotIndex);
     final selectedSlotId = timeSlots[selectedTimePeriod]!;
-    // --- REASON FIELD REMOVED ---
-    // final reasonController = TextEditingController();
 
     showDialog(
       context: context,
@@ -296,7 +304,6 @@ class _BookingPageState extends State<BookingPage> {
           style: const TextStyle(fontSize: 16, color: Colors.black87),
         ),
         actions: [
-          // Cancel Button
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text(
@@ -304,18 +311,14 @@ class _BookingPageState extends State<BookingPage> {
               style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
             ),
           ),
-          // Confirm Button
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              // Style: Match your primary button
               backgroundColor: Colors.green,
             ),
             onPressed: _isBooking
                 ? null
                 : () {
-                    // --- REASON FIELD REMOVED ---
-                    // Pass null for the reason
-                    _createBooking(selectedSlotId, null);
+                    _createBooking(selectedSlotId, null); // reason = null
                   },
             child: _isBooking
                 ? const SizedBox(
@@ -339,14 +342,14 @@ class _BookingPageState extends State<BookingPage> {
     );
   }
 
-  // --- NEW WIDGET: To build the body content ---
+  // ================= BODY =================
   Widget _buildBody() {
-    // 1. Loading State
+    // 1. Loading
     if (_isLoadingSlots) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    // 2. Error State
+    // 2. Error
     if (_slotFetchError != null) {
       return Center(
         child: Padding(
@@ -370,16 +373,13 @@ class _BookingPageState extends State<BookingPage> {
       );
     }
 
-    // 3. Empty State (Successful fetch, but no slots)
+    // 3. ไม่มี slot
     if (timeSlots.isEmpty) {
-      // ✅ WRAPPED with RefreshIndicator
       return RefreshIndicator(
         onRefresh: _fetchTimeSlots,
         child: ListView(
-          // Must be a scrollable view for refresh to work
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            // Use a SizedBox to roughly center the text
             SizedBox(
               height: MediaQuery.of(context).size.height * 0.5,
               child: const Center(
@@ -395,27 +395,23 @@ class _BookingPageState extends State<BookingPage> {
       );
     }
 
-    // 4. Success State (Data is loaded)
+    // 4. มีข้อมูล
     final slotKeys = timeSlots.keys.toList();
-    // <-- ADDED: Get current time string to compare -->
-    final nowString = currentTime; // This is already in 'HH:mm' format
+    final nowString = currentTime; // "HH:mm"
 
-    // ✅ WRAPPED with RefreshIndicator
     return RefreshIndicator(
-      onRefresh: _fetchTimeSlots, // <-- The function to call on refresh
+      onRefresh: _fetchTimeSlots,
       child: SingleChildScrollView(
-        // ✅ Ensures pull-to-refresh works even if list is short
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Date + Time
+            // การ์ด Date + Time
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                // Style: Use subtle shadow like template
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withOpacity(0.1),
@@ -455,45 +451,34 @@ class _BookingPageState extends State<BookingPage> {
             ),
             const SizedBox(height: 10),
 
-            // Time Slots
+            // การ์ด Time Slots
             ...slotKeys.map((slot) {
               final slotId = timeSlots[slot]!;
-              // <-- CHANGED: Renamed to apiStatus -->
               final apiStatus = timeSlotStatus[slotId] ?? 'free';
               final index = slotKeys.indexOf(slot);
               final isSelected = selectedSlotIndex == index;
 
-              // --- NEW LOGIC ADDED: Check if time slot is in the past ---
               String displayStatus = apiStatus;
               bool isPastTime = false;
 
               try {
-                // Extract end time from "08:00 - 10:00"
                 final String endTimeString = slot.split(' - ')[1]; // "10:00"
-
-                // Compare currentTime ("HH:mm") with endTimeString ("HH:mm")
-                // String comparison works correctly for "HH:mm" format
                 if (nowString.compareTo(endTimeString) > 0) {
                   isPastTime = true;
                 }
               } catch (e) {
-                // Fallback in case string parsing fails, don't disable
                 debugPrint("Error parsing time slot: $e");
               }
 
-              // If the slot is 'free' but the time is past, set status to 'disable'
               if (isPastTime && apiStatus.toLowerCase() == 'free') {
                 displayStatus = 'disable';
               }
 
-              // Final check for tappable state
               final bool canTap = displayStatus.toLowerCase() == 'free';
-              // --- END OF NEW LOGIC ---
 
               return Card(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  // Style: Show selection with border
                   side: BorderSide(
                     color: isSelected
                         ? const Color(0xFF587A7A)
@@ -501,7 +486,6 @@ class _BookingPageState extends State<BookingPage> {
                     width: 3,
                   ),
                 ),
-                // <-- CHANGED: Use displayStatus for color -->
                 color: getStatusColor(displayStatus),
                 margin: const EdgeInsets.symmetric(vertical: 6),
                 child: ListTile(
@@ -513,14 +497,12 @@ class _BookingPageState extends State<BookingPage> {
                     ),
                   ),
                   trailing: Text(
-                    // <-- CHANGED: Use displayStatus for text -->
                     displayStatus.toUpperCase(),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
                   ),
-                  // <-- CHANGED: Use canTap for onTap logic -->
                   onTap: !canTap
                       ? null
                       : () {
@@ -537,18 +519,17 @@ class _BookingPageState extends State<BookingPage> {
                 ),
               );
             }).toList(),
-            const SizedBox(height: 150), // <-- Space for the bottom sheet
+            const SizedBox(height: 150),
           ],
         ),
       ),
     );
   }
-  // --- END OF NEW WIDGET ---
 
+  // ================= BUILD =================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Style: Match template
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         title: Text(
@@ -558,22 +539,16 @@ class _BookingPageState extends State<BookingPage> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        // Style: Match template
         backgroundColor: const Color(0xFF95C6C9),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      // --- CHANGED: Use the new _buildBody method ---
       body: _buildBody(),
-      // --- END OF CHANGE ---
-
-      // Confirm Booking Bottom
       bottomSheet: Padding(
         padding: const EdgeInsets.all(10.0),
         child: Card(
-          // Style: Match template's AppBar color
           color: const Color(0xFF95C6C9),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -593,14 +568,10 @@ class _BookingPageState extends State<BookingPage> {
                   ),
                 ),
                 ElevatedButton(
-                  onPressed: selectedSlotIndex == -1
+                  onPressed: selectedSlotIndex == -1 || _isLoadingSlots
                       ? null
-                      // --- CHANGED: Also disable if loading slots ---
-                      : _isLoadingSlots
-                          ? null
-                          : _showConfirmDialog,
+                      : _showConfirmDialog,
                   style: ElevatedButton.styleFrom(
-                    // Style: Match template's primary button
                     backgroundColor: Colors.green,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
