@@ -1,3 +1,4 @@
+import 'dart:async'; // ✅ NEW: for Timer
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http; // For API calls
 import 'dart:convert'; // For jsonDecode
@@ -20,16 +21,36 @@ class RequestStatus extends StatefulWidget {
 class _RequestStatusState extends State<RequestStatus> {
   late final String _baseUrl;
 
-  // State variables for managing data, loading, and errors
   List<Booking> _allBookings = [];
   bool _isLoading = true;
   String? _errorMessage;
+
+  Timer? _pollingTimer;
 
   @override
   void initState() {
     super.initState();
     _setBaseUrl();
-    _fetchBookings(); // Fetch bookings when the widget is first created
+    _fetchBookings(); 
+    _startAutoRefresh();
+  }
+
+  @override
+  void dispose() {
+  
+    _pollingTimer?.cancel();
+    super.dispose();
+  }
+
+
+  void _startAutoRefresh() {
+    _pollingTimer?.cancel();
+    _pollingTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+      if (!mounted) return;
+      if (!_isLoading) {
+        _fetchBookings();
+      }
+    });
   }
 
   void _setBaseUrl() {
@@ -134,9 +155,7 @@ class _RequestStatusState extends State<RequestStatus> {
           children: [
             Container(
               // Container to center the text
-              height:
-                  MediaQuery.of(context).size.height *
-                  0.7, // Take up most of the screen
+              height: MediaQuery.of(context).size.height * 0.7,
               alignment: Alignment.center,
               child: const Text(
                 'No pending requests.',
@@ -186,7 +205,7 @@ class _RequestStatusState extends State<RequestStatus> {
                   Text(
                     'Status: ${request.status}',
                     style: const TextStyle(
-                      color: const Color(0xFF44D0FF),// Pending is blue
+                      color: Color(0xFF44D0FF), // Pending is blue
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
                     ),
@@ -213,7 +232,6 @@ class _RequestStatusState extends State<RequestStatus> {
         iconTheme: const IconThemeData(
           color: Colors.white,
         ), // Makes back arrow white
-        // --- ACTIONS BLOCK REMOVED ---
       ),
       body: _buildBody(), // Use the helper method
     );
