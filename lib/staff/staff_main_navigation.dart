@@ -45,7 +45,7 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
     super.initState();
 
     // 👇 Auto refresh: ให้หน้านี้ rebuild ทุก 15 วินาที
-    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
+    _refreshTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
       if (!mounted) return;
       setState(() {
         // ไม่ต้องเปลี่ยนค่าอะไร แค่ trigger ให้ widget ลูกใน IndexedStack ได้ rebuild
