@@ -1,11 +1,13 @@
-import 'dart:async'; // ✅ เพิ่มสำหรับ Timer
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+// 1. ✅ ADD THIS IMPORT for storing/retrieving the token
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LecturerHistory extends StatefulWidget {
-  final int userId; // This is the lecturer's ID
+  final int userId;
 
   const LecturerHistory({super.key, required this.userId});
 
@@ -15,15 +17,12 @@ class LecturerHistory extends StatefulWidget {
 
 class _LecturerHistoryState extends State<LecturerHistory> {
   final TextEditingController _searchCtrl = TextEditingController();
-  String _searchText = '';
-
   List<Map<String, dynamic>> _allRooms = [];
   List<Map<String, dynamic>> _filteredRooms = [];
   bool _isLoading = true;
   String? _errorMessage;
   late String _baseUrl;
-
-  Timer? _autoRefreshTimer; // ✅ เพิ่ม timer
+  Timer? _autoRefreshTimer;
 
   @override
   void initState() {
@@ -31,7 +30,7 @@ class _LecturerHistoryState extends State<LecturerHistory> {
     debugPrint('LecturerHistory initialized for userId: ${widget.userId}');
     _setBaseUrlAndFetch();
     _searchCtrl.addListener(_applyFilter);
-    _startAutoRefresh(); // ✅ เริ่ม auto-refresh
+    _startAutoRefresh();
   }
 
   void _startAutoRefresh() {
@@ -40,6 +39,24 @@ class _LecturerHistoryState extends State<LecturerHistory> {
       if (!mounted || _isLoading) return;
       _fetchRoomsWithHistory();
     });
+  }
+
+  // 2. ✅ ADD A HELPER FUNCTION to get auth headers
+  Future<Map<String, String>> _getAuthHeaders() async {
+    final prefs = await SharedPreferences.getInstance();
+    // Assuming you store your token with the key 'token' after login
+    final String? token = prefs.getString('token');
+
+    if (token == null) {
+      debugPrint("Auth Token not found!");
+      // Handle logged out state if necessary
+      return {};
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
   }
 
   void _setBaseUrlAndFetch() async {
@@ -59,10 +76,21 @@ class _LecturerHistoryState extends State<LecturerHistory> {
     }
 
     try {
-      final uri = Uri.parse(
-        "$_baseUrl/history/rooms?role=lecturer&userId=${widget.userId}",
-      );
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final uri = Uri.parse("$_baseUrl/history/rooms");
+
+      // 3. ✅ ADD HEADERS to your request
+      final headers = await _getAuthHeaders();
+      if (headers.isEmpty && mounted) {
+        setState(() {
+          _errorMessage = "Error 401: You are not logged in.";
+          _isLoading = false;
+        });
+        return;
+      }
+
+      final response = await http
+          .get(uri, headers: headers) // <-- PASS HEADERS HERE
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
@@ -80,7 +108,9 @@ class _LecturerHistoryState extends State<LecturerHistory> {
     } catch (e) {
       setState(() => _errorMessage = 'Failed to connect to server: $e');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -96,13 +126,15 @@ class _LecturerHistoryState extends State<LecturerHistory> {
 
   @override
   void dispose() {
-    _autoRefreshTimer?.cancel(); // ✅ ยกเลิก timer ตอนออกจากหน้า
+    _autoRefreshTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    // ... Your build method (no changes needed here) ...
+    // ... It will correctly display the _errorMessage ...
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF8FBCBB),
@@ -228,6 +260,8 @@ class _LecturerHistoryState extends State<LecturerHistory> {
                     userId: widget.userId,
                     role: 'lecturer',
                     baseUrl: _baseUrl,
+                    // 4. ✅ PASS THE HELPER FUNCTION (or token) to the detail page
+                    getAuthHeaders: _getAuthHeaders,
                   ),
                 ),
               );
@@ -246,6 +280,8 @@ class _RoomHistoryDetailPage extends StatefulWidget {
   final int userId;
   final String role;
   final String baseUrl;
+  // 5. ✅ ADD THIS to receive the auth function
+  final Future<Map<String, String>> Function() getAuthHeaders;
 
   const _RoomHistoryDetailPage({
     required this.roomName,
@@ -253,6 +289,7 @@ class _RoomHistoryDetailPage extends StatefulWidget {
     required this.userId,
     required this.role,
     required this.baseUrl,
+    required this.getAuthHeaders, // 6. ✅ ADD THIS
   });
 
   @override
@@ -296,10 +333,22 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
     });
 
     try {
-      final uri = Uri.parse(
-        "${widget.baseUrl}/rooms/${widget.roomId}/history?role=${widget.role}&userId=${widget.userId}",
-      );
-      final response = await http.get(uri);
+      final uri = Uri.parse("${widget.baseUrl}/rooms/${widget.roomId}/history");
+
+      // 7. ✅ ADD HEADERS to this request as well
+      final headers = await widget.getAuthHeaders();
+      if (headers.isEmpty && mounted) {
+        setState(() {
+          _errorMessage = "Error 401: You are not logged in.";
+          _isLoading = false;
+        });
+        return;
+      }
+
+      final response = await http.get(
+        uri,
+        headers: headers,
+      ); // <-- PASS HEADERS
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
@@ -317,18 +366,21 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
     } catch (e) {
       setState(() => _errorMessage = 'Failed to connect to server: $e');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   void _applyFilters() {
+    // ... no changes needed in this function ...
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
       _filteredHistory = _allHistory.where((h) {
         final String nameToSearch =
             (widget.role == 'staff' ? h['approver_name'] : h['student_name'])
-                    as String? ??
-                '';
+                as String? ??
+            '';
         final time = h['time_period'] as String? ?? '';
         final matchSearch =
             query.isEmpty || nameToSearch.toLowerCase().contains(query);
@@ -340,6 +392,7 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
   }
 
   void _openTimeFilterDialog() {
+    // ... no changes needed in this function ...
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -383,8 +436,11 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final String searchHint =
-        widget.role == 'staff' ? 'Search by approver' : 'Search by student';
+    // ... Your build method (no changes needed here) ...
+    // ... It will correctly display the _errorMessage ...
+    final String searchHint = widget.role == 'staff'
+        ? 'Search by approver'
+        : 'Search by student';
 
     return Scaffold(
       appBar: AppBar(
@@ -396,7 +452,7 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
             color: Colors.white,
           ),
         ),
-        iconTheme: const IconThemeData(color: Colors.black),
+        iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
       ),
       body: RefreshIndicator(
@@ -422,13 +478,17 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide:
-                              const BorderSide(color: Colors.black87, width: 1.2),
+                          borderSide: const BorderSide(
+                            color: Colors.black54,
+                            width: 1.0,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide:
-                              const BorderSide(color: Colors.black, width: 1.5),
+                          borderSide: const BorderSide(
+                            color: Colors.black,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -445,100 +505,114 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : _errorMessage != null
-                        ? Center(
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(
+                              color: Colors.red,
+                              fontSize: 16,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : _filteredHistory.isEmpty
+                    ? Center(
+                        child: Text(
+                          _allHistory.isEmpty
+                              ? 'No history found for this room.'
+                              : 'No history found for these filters.',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        itemCount: _filteredHistory.length,
+                        itemBuilder: (context, index) {
+                          final it = _filteredHistory[index];
+                          final String status =
+                              it['status'] as String? ?? 'pending';
+                          Color statusColor;
+                          String statusText;
+                          if (status == 'approved') {
+                            statusColor = Colors.green;
+                            statusText = 'Approved';
+                          } else if (status == 'rejected') {
+                            statusColor = Colors.red;
+                            statusText = 'Rejected';
+                          } else {
+                            statusColor = Colors.orange;
+                            statusText = 'Pending';
+                          }
+
+                          final String dateStr =
+                              it['booking_date'] as String? ?? '';
+                          String formattedDate = dateStr;
+                          try {
+                            formattedDate = DateTime.parse(
+                              dateStr,
+                            ).toLocal().toString().split('T')[0];
+                          } catch (e) {
+                            // Failsafe
+                          }
+
+                          final String student =
+                              it['student_name'] as String? ?? 'N/A';
+                          final String? approver =
+                              it['approver_name'] as String?;
+                          final String note = it['reason'] as String? ?? '';
+
+                          return Card(
+                            color: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            elevation: 2,
+                            margin: const EdgeInsets.symmetric(vertical: 6),
                             child: Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Text(
-                                _errorMessage!,
-                                style: const TextStyle(
-                                    color: Colors.red, fontSize: 16),
-                                textAlign: TextAlign.center,
+                              padding: const EdgeInsets.all(12.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _line('Date', formattedDate),
+                                  _line('Time', it['time_period'] ?? 'N/A'),
+                                  Row(
+                                    children: [
+                                      const Text(
+                                        'Status: ',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: Colors.black87,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Text(
+                                        statusText,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: statusColor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  _line('Student', student),
+                                  if (widget.role == 'staff' &&
+                                      approver != null)
+                                    _line('Approver', approver),
+                                  if (note.isNotEmpty) _line('Note', note),
+                                ],
                               ),
                             ),
-                          )
-                        : _filteredHistory.isEmpty
-                            ? Center(
-                                child: Text(
-                                  _allHistory.isEmpty
-                                      ? 'No history found for this room.'
-                                      : 'No history found for these filters.',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      color: Colors.grey.shade600),
-                                ),
-                              )
-                            : ListView.builder(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                itemCount: _filteredHistory.length,
-                                itemBuilder: (context, index) {
-                                  final it = _filteredHistory[index];
-                                  final String status =
-                                      it['status'] as String? ?? 'pending';
-                                  Color statusColor;
-                                  String statusText;
-                                  if (status == 'approved') {
-                                    statusColor = Colors.green;
-                                    statusText = 'Approved';
-                                  } else if (status == 'rejected') {
-                                    statusColor = Colors.red;
-                                    statusText = 'Rejected';
-                                  } else {
-                                    statusColor = Colors.orange;
-                                    statusText = 'Pending';
-                                  }
-
-                                  final String date = DateTime.parse(
-                                          it['booking_date'])
-                                      .toIso8601String()
-                                      .split('T')[0];
-                                  final String note =
-                                      it['reason'] as String? ?? '';
-                                  final String student =
-                                      it['student_name'] as String? ?? 'N/A';
-                                  final String? approver =
-                                      it['approver_name'] as String?;
-
-                                  return Card(
-                                    color: Colors.white,
-                                    margin: const EdgeInsets.symmetric(
-                                        vertical: 6),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(10),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          _line('Date', date),
-                                          _line('Time',
-                                              it['time_period'] ?? 'N/A'),
-                                          Row(
-                                            children: [
-                                              const Text('Status: ',
-                                                  style: TextStyle(
-                                                      fontSize: 12.5)),
-                                              Text(statusText,
-                                                  style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color: statusColor)),
-                                            ],
-                                          ),
-                                          _line('Student', student),
-                                          if (widget.role == 'staff' &&
-                                              approver != null)
-                                            _line('Approver', approver),
-                                          if (note.isNotEmpty)
-                                            _line('Note', note),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
@@ -550,8 +624,10 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
   Widget _line(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
-      child: Text('$label: $value',
-          style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
+      child: Text(
+        '$label: $value',
+        style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+      ),
     );
   }
 }
