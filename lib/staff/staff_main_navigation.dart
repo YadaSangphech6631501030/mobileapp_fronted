@@ -1,3 +1,4 @@
+import 'dart:async'; // 👈 เพิ่มสำหรับ Timer
 import 'package:flutter/material.dart';
 import 'staff_dashboard.dart';
 import 'staff_room_management.dart';
@@ -22,22 +23,43 @@ class StaffMainNavigation extends StatefulWidget {
 
 class _StaffMainNavigationState extends State<StaffMainNavigation> {
   int _selectedIndex = 0;
+  Timer? _refreshTimer; // 👈 ใช้สำหรับ auto refresh
 
-  // ✅ FIX: Page list is now a getter to correctly pass widget.userId
+  // ✅ Page list is now a getter to correctly pass widget.userId
   List<Widget> get _pages => <Widget>[
-    const StaffDashboard(),
-    // ✅ FIX: Removed extra comma
-    StaffRoomManagement(userId: widget.userId ?? 0),
-    StaffHistory(userId: widget.userId ?? 0),
-    Account(
-      userId: widget.userId ?? 0,
-      username: widget.username ?? 'Staff',
-      email: (widget.email == null || widget.email!.isEmpty)
-          ? 'no-email@provided.com'
-          : widget.email!,
-      role: 'staff',
-    ),
-  ];
+        const StaffDashboard(),
+        StaffRoomManagement(userId: widget.userId ?? 0),
+        StaffHistory(userId: widget.userId ?? 0),
+        Account(
+          userId: widget.userId ?? 0,
+          username: widget.username ?? 'Staff',
+          email: (widget.email == null || widget.email!.isEmpty)
+              ? 'no-email@provided.com'
+              : widget.email!,
+          role: 'staff',
+        ),
+      ];
+
+  @override
+  void initState() {
+    super.initState();
+
+    // 👇 Auto refresh: ให้หน้านี้ rebuild ทุก 3 วินาที
+    _refreshTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return;
+      setState(() {
+        // ไม่ต้องเปลี่ยนค่าอะไร แค่ trigger ให้ widget ลูกใน IndexedStack ได้ rebuild
+        // ถ้าหน้า child มี logic โหลดข้อมูลใน initState หรือมี polling ของตัวเอง ก็จะไปจัดการต่อเอง
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    // ยกเลิก timer กัน memory leak
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
 
   void _onItemTapped(int index) {
     setState(() {
@@ -48,7 +70,7 @@ class _StaffMainNavigationState extends State<StaffMainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // ✅ FIX: Use the _pages getter
+      // ✅ Use the _pages getter
       body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
