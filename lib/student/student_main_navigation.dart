@@ -30,10 +30,12 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
   @override
   void initState() {
     super.initState();
+
+    debugPrint("StudentMainNavigation initialized (userId: ${widget.userId})");
+
     _pages = <Widget>[
       StudentBrowseRoomLists(userId: widget.userId ?? 0),
       RequestStatus(userId: widget.userId ?? 0, role: 'student'),
-      // ✅ FIX: Pass the userId to StudentHistory
       StudentHistory(userId: widget.userId ?? 0),
       Account(
         userId: widget.userId ?? 0,
@@ -44,6 +46,13 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
         role: 'student',
       ),
     ];
+
+    // Optional: Auto-refresh หน้าแรกทันที
+    Future.microtask(() {
+      setState(() {
+        _selectedIndex = 0;
+      });
+    });
   }
 
   void _onItemTapped(int index) {
@@ -80,8 +89,14 @@ class _StudentMainNavigationState extends State<StudentMainNavigation> {
             icon: Icon(Icons.pending_actions),
             label: 'Status',
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Account'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.history),
+            label: 'History',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person),
+            label: 'Account',
+          ),
         ],
       ),
     );
