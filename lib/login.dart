@@ -6,6 +6,10 @@ import 'dart:async'; // For TimeoutException
 import 'register.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+// <-- 1. IMPORT NEW PACKAGES
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jwt_decoder/jwt_decoder.dart';
+
 // Destination pages
 import 'student/student_main_navigation.dart';
 import 'lecturer/lecturer_main_navigation.dart';
@@ -70,51 +74,79 @@ class _LoginState extends State<Login> {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final String role = data['role'];
-        final int userId = data['id'];
-        final String username = data['username'];
-        // ✅ FIX 1: Get the email from the login response
-        final String email = data['email'] ?? '';
 
-        if (!mounted) return;
+        // <-- 2. GET THE TOKEN FROM THE RESPONSE
+        final String? token = data['token'];
 
-        // Navigate to correct role page
-        if (role == 'student') {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => StudentMainNavigation(
-                userId: userId,
-                username: username,
-                email: email, // ✅ FIX 2: Pass the email
-              ),
-            ),
-          );
-        } else if (role == 'lecturer') {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => LecturerMainNavigation(
-                userId: userId,
-                username: username,
-                email: email, // ✅ FIX 3: Pass the email
-              ),
-            ),
-          );
-        } else if (role == 'staff') {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => StaffMainNavigation(
-                userId: userId,
-                username: username,
-                email: email, // ✅ FIX 4: Pass the email
-              ),
-            ),
-          );
-        } else {
+        if (token == null || token.isEmpty) {
           setState(() {
-            errorMessage = "Login successful but role '$role' not recognized.";
+            errorMessage = "Login successful but no token received.";
+          });
+          return;
+        }
+
+        // <-- 3. SAVE THE TOKEN
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('token', token);
+
+        // <-- 4. DECODE THE TOKEN TO GET USER DATA
+        // We use a try-catch in case the token is malformed
+        try {
+          Map<String, dynamic> decodedToken = JwtDecoder.decode(token);
+
+          // <-- 5. EXTRACT DATA FROM THE *DECODED TOKEN*
+          final String role = decodedToken['role'];
+          final int userId = decodedToken['id'];
+          final String username = decodedToken['username'];
+          final String email = decodedToken['email'] ?? '';
+
+          if (!mounted) return;
+
+          // <-- 6. NAVIGATION LOGIC IS THE SAME, BUT USES DECODED DATA
+          if (role == 'student') {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => StudentMainNavigation(
+                  userId: userId,
+                  username: username,
+                  email: email,
+                ),
+              ),
+            );
+          } else if (role == 'lecturer') {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => LecturerMainNavigation(
+                  userId: userId,
+                  username: username,
+                  email: email,
+                ),
+              ),
+            );
+          } else if (role == 'staff') {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => StaffMainNavigation(
+                  userId: userId,
+                  username: username,
+                  email: email,
+                ),
+              ),
+            );
+          } else {
+            setState(() {
+              errorMessage =
+                  "Login successful but role '$role' not recognized.";
+            });
+          }
+        } on FormatException catch (e) {
+          // <-- 7. HANDLE ERRORS IF TOKEN IS BAD
+          debugPrint("Error decoding token: $e");
+          setState(() {
+            errorMessage = "Invalid token received from server.";
           });
         }
       } else {
