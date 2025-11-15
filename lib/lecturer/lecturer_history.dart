@@ -133,8 +133,6 @@ class _LecturerHistoryState extends State<LecturerHistory> {
 
   @override
   Widget build(BuildContext context) {
-    // ... Your build method (no changes needed here) ...
-    // ... It will correctly display the _errorMessage ...
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF8FBCBB),
@@ -436,8 +434,6 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    // ... Your build method (no changes needed here) ...
-    // ... It will correctly display the _errorMessage ...
     final String searchHint = widget.role == 'staff'
         ? 'Search by approver'
         : 'Search by student';
@@ -554,9 +550,12 @@ class _RoomHistoryDetailPageState extends State<_RoomHistoryDetailPage> {
                               it['booking_date'] as String? ?? '';
                           String formattedDate = dateStr;
                           try {
+                            // ===================================
+                            // ✅ FIXED DATE FORMATTING
+                            // ===================================
                             formattedDate = DateTime.parse(
                               dateStr,
-                            ).toLocal().toString().split('T')[0];
+                            ).toLocal().toIso8601String().split('T')[0];
                           } catch (e) {
                             // Failsafe
                           }

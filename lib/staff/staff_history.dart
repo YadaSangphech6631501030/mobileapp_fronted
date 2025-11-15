@@ -587,8 +587,6 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
                           ).toLocal().toIso8601String().split('T')[0];
 
                           final String note = it['reason'] as String? ?? '';
-                          final String student =
-                              it['student_name'] as String? ?? 'N/A';
 
                           // ✅ 14. LOGIC TO DISPLAY APPROVER
                           // This will now work, as the backend provides it
@@ -622,7 +620,7 @@ class _RoomHistoryDetailState extends State<RoomHistoryDetail> {
                                       ),
                                     ],
                                   ),
-                                  _line('Student', student),
+
                                   // ✅ 15. SHOW APPROVER
                                   // This was in your original code,
                                   // but now it will work correctly.
