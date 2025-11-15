@@ -43,7 +43,7 @@ class _StaffHistoryState extends State<StaffHistory> {
   /// Starts a timer to fetch data every 5 seconds
   void _startPolling() {
     _pollingTimer?.cancel();
-    _pollingTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
+    _pollingTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
       // ไม่ต้องโชว์ loading ใหญ่ ถ้ากำลังโหลดอยู่แล้วก็ไม่ต้องซ้ำ
       if (!_isLoading) {
         _fetchRoomsWithHistory(showFullLoading: false);

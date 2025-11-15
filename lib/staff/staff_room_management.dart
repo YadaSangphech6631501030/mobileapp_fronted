@@ -57,7 +57,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     _fetchRooms();
 
     // 👇 เริ่ม auto refresh: ให้โหลดห้องใหม่ทุก 5 วินาที
-    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
       // ถ้ากำลังโหลดอยู่แล้ว ไม่ต้องยิงซ้ำ
       if (!mounted || _isLoading) return;
       _fetchRooms(); // จะไม่โชว์ full loading เพราะเราคุมใน _fetchRooms อีกทีได้ถ้าต้องการ
