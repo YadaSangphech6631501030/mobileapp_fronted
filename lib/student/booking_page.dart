@@ -55,7 +55,10 @@ class _BookingPageState extends State<BookingPage> {
   int bookedSlots = 0;
   late String currentDate;
   late String currentTime;
-  late Timer timer;
+
+  late Timer timer;                // ใช้อัพเดทเวลา
+  Timer? _slotRefreshTimer;        // 🔁 ใช้ auto refresh slot
+
   late final String _baseUrl; // For API
   bool _isBooking = false; // Loading state for booking
 
@@ -71,10 +74,22 @@ class _BookingPageState extends State<BookingPage> {
     super.initState();
     _setBaseUrl();
     _updateDateTime();
-    _fetchTimeSlots(); // <-- CHANGED: Fetch real data
+    _fetchTimeSlots(); // ครั้งแรกตอนเข้าเพจ
+
+    // ⏱ อัพเดทเวลาในหัวการ์ดทุก 1 วิ
     timer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _updateDateTime(),
+    );
+
+    // 🔁 AUTO REFRESH SLOT ทุก 10 วิ (ไม่ไปกระตุก UI)
+    _slotRefreshTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) {
+        if (!_isLoadingSlots) {
+          _fetchTimeSlots();
+        }
+      },
     );
   }
 
@@ -108,9 +123,8 @@ class _BookingPageState extends State<BookingPage> {
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
-        final List<TimeSlot> fetchedSlots = data
-            .map((json) => TimeSlot.fromJson(json))
-            .toList();
+        final List<TimeSlot> fetchedSlots =
+            data.map((json) => TimeSlot.fromJson(json)).toList();
 
         // Temporary maps to hold new data
         final Map<String, int> newTimeSlots = {};
@@ -161,6 +175,7 @@ class _BookingPageState extends State<BookingPage> {
   @override
   void dispose() {
     timer.cancel();
+    _slotRefreshTimer?.cancel(); // 🔁 ยกเลิก auto refresh ด้วย
     super.dispose();
   }
 
@@ -582,8 +597,8 @@ class _BookingPageState extends State<BookingPage> {
                       ? null
                       // --- CHANGED: Also disable if loading slots ---
                       : _isLoadingSlots
-                      ? null
-                      : _showConfirmDialog,
+                          ? null
+                          : _showConfirmDialog,
                   style: ElevatedButton.styleFrom(
                     // Style: Match template's primary button
                     backgroundColor: Colors.green,

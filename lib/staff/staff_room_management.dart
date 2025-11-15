@@ -48,11 +48,27 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   bool _isLoading = true;
   String? _error;
 
+  Timer? _autoRefreshTimer; // 👈 ใช้สำหรับ auto refresh
+
   @override
   void initState() {
     super.initState();
     _setBaseUrl();
     _fetchRooms();
+
+    // 👇 เริ่ม auto refresh: ให้โหลดห้องใหม่ทุก 3 วินาที
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      // ถ้ากำลังโหลดอยู่แล้ว ไม่ต้องยิงซ้ำ
+      if (!mounted || _isLoading) return;
+      _fetchRooms(); // จะไม่โชว์ full loading เพราะเราคุมใน _fetchRooms อีกทีได้ถ้าต้องการ
+    });
+  }
+
+  @override
+  void dispose() {
+    // 👇 ยกเลิก timer กัน memory leak
+    _autoRefreshTimer?.cancel();
+    super.dispose();
   }
 
   // --- Detect Correct Base URL ---
