@@ -106,124 +106,148 @@ class _AccountState extends State<Account> {
     );
   }
 
-  /// Handles the API call to change the user's password.
-  Future<void> _handleChangePassword(
-    BuildContext mainPageContext,
-    BuildContext dialogContext,
-  ) async {
-    // Use the main page's context for Snackbar and final navigation
-    final messenger = ScaffoldMessenger.of(mainPageContext);
-    final dialogNavigator = Navigator.of(dialogContext);
-    final mainNavigator = Navigator.of(mainPageContext);
-    final String apiUrl = "$_baseUrl/user/password";
-
-    final headers = await _getAuthHeaders();
-    if (headers.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("Error 401: You are not logged in.")),
-      );
-      return;
-    }
-
-    try {
-      final response = await http.put(
-        Uri.parse(apiUrl),
-        headers: headers,
-        body: json.encode({
-          'oldPassword': _oldPass.text,
-          'newPassword': _newPass.text,
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        // Clear token
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove('token');
-
-        // Pop the dialog
-        dialogNavigator.pop();
-
-        // Show success message
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text("Password updated. Please log in again."),
-          ),
-        );
-        _oldPass.clear();
-        _newPass.clear();
-        _confirmPass.clear();
-
-        // Navigate to LogoutPage and remove all previous routes
-        mainNavigator.pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const LogoutPage()),
-          (Route<dynamic> route) => false,
-        );
-      } else {
-        final error = json.decode(response.body)['error'];
-        messenger.showSnackBar(
-          SnackBar(content: Text(error ?? "An unknown error occurred")),
-        );
-      }
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text("Failed to connect to server: $e")),
-      );
-    }
-  }
-
   /// Shows the dialog box for changing the password.
   void _showChangePasswordDialog() {
+    // Clear any old text from controllers
+    _oldPass.clear();
+    _newPass.clear();
+    _confirmPass.clear();
+
+    // Variable to hold the error message, scoped to the dialog
+    String? dialogError;
+
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Change Password"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _oldPass,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "Old Password"),
-            ),
-            TextField(
-              controller: _newPass,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "New Password"),
-            ),
-            TextField(
-              controller: _confirmPass,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: "Confirm Password"),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            child: const Text("Cancel"),
-            onPressed: () => Navigator.pop(dialogContext),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF587A7A),
-            ),
-            child: const Text("Save"),
-            onPressed: () {
-              if (_newPass.text != _confirmPass.text) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("New passwords do not match")),
-                );
-              } else if (_oldPass.text.isEmpty || _newPass.text.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Fields cannot be empty")),
-                );
-              } else {
-                // Pass both contexts
-                _handleChangePassword(context, dialogContext);
-              }
-            },
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        // Use StatefulBuilder to allow the dialog to update its own state
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text("Change Password"),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: _oldPass,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: "Old Password",
+                    ),
+                  ),
+                  TextField(
+                    controller: _newPass,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: "New Password",
+                    ),
+                  ),
+                  TextField(
+                    controller: _confirmPass,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: "Confirm Password",
+                    ),
+                  ),
+                  // ===================================
+                  // ✅ NEW ERROR MESSAGE WIDGET
+                  // ===================================
+                  if (dialogError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12.0),
+                      child: Text(
+                        dialogError!,
+                        style: const TextStyle(color: Colors.red, fontSize: 14),
+                      ),
+                    ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  child: const Text("Cancel"),
+                  onPressed: () => Navigator.pop(dialogContext),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF587A7A),
+                  ),
+                  child: const Text("Save"),
+                  // Make onPressed async to handle API call
+                  onPressed: () async {
+                    // --- 1. Validation ---
+                    if (_newPass.text != _confirmPass.text) {
+                      setDialogState(() {
+                        dialogError = "New passwords do not match";
+                      });
+                      return;
+                    }
+                    if (_oldPass.text.isEmpty || _newPass.text.isEmpty) {
+                      setDialogState(() {
+                        dialogError = "Fields cannot be empty";
+                      });
+                      return;
+                    }
+
+                    // --- 2. API Call Logic (from _handleChangePassword) ---
+                    final messenger = ScaffoldMessenger.of(context);
+                    final mainNavigator = Navigator.of(context);
+                    final String apiUrl = "$_baseUrl/user/password";
+
+                    final headers = await _getAuthHeaders();
+                    if (headers.isEmpty) {
+                      setDialogState(() {
+                        dialogError = "Error 401: Not logged in.";
+                      });
+                      return;
+                    }
+
+                    try {
+                      final response = await http.put(
+                        Uri.parse(apiUrl),
+                        headers: headers,
+                        body: json.encode({
+                          'oldPassword': _oldPass.text,
+                          'newPassword': _newPass.text,
+                        }),
+                      );
+
+                      if (response.statusCode == 200) {
+                        // --- Success ---
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.remove('token');
+
+                        Navigator.pop(dialogContext); // Close the dialog
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              "Password updated. Please log in again.",
+                            ),
+                          ),
+                        );
+                        mainNavigator.pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (context) => const LogoutPage(),
+                          ),
+                          (Route<dynamic> route) => false,
+                        );
+                      } else {
+                        // --- Failure ---
+                        final error = json.decode(response.body)['error'];
+                        setDialogState(() {
+                          dialogError = error ?? "An unknown error occurred";
+                        });
+                      }
+                    } catch (e) {
+                      setDialogState(() {
+                        dialogError = "Failed to connect to server.";
+                      });
+                    }
+                  },
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
