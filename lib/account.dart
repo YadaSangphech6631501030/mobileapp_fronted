@@ -3,7 +3,6 @@ import 'login.dart'; // Your login page
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart'; // For .env file
-// ✅ 1. ADD THIS IMPORT for storing/retrieving the token
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Account extends StatefulWidget {
@@ -55,7 +54,6 @@ class _AccountState extends State<Account> {
     }
   }
 
-  // ✅ 2. ADD A HELPER FUNCTION to get auth headers
   Future<Map<String, String>> _getAuthHeaders() async {
     final prefs = await SharedPreferences.getInstance();
     final String? token = prefs.getString('token');
@@ -109,12 +107,16 @@ class _AccountState extends State<Account> {
   }
 
   /// Handles the API call to change the user's password.
-  Future<void> _handleChangePassword(BuildContext dialogContext) async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _handleChangePassword(
+    BuildContext mainPageContext,
+    BuildContext dialogContext,
+  ) async {
+    // Use the main page's context for Snackbar and final navigation
+    final messenger = ScaffoldMessenger.of(mainPageContext);
     final dialogNavigator = Navigator.of(dialogContext);
+    final mainNavigator = Navigator.of(mainPageContext);
     final String apiUrl = "$_baseUrl/user/password";
 
-    // ✅ 3. GET AUTH HEADERS
     final headers = await _getAuthHeaders();
     if (headers.isEmpty) {
       messenger.showSnackBar(
@@ -126,22 +128,36 @@ class _AccountState extends State<Account> {
     try {
       final response = await http.put(
         Uri.parse(apiUrl),
-        headers: headers, // ✅ 4. PASS HEADERS
+        headers: headers,
         body: json.encode({
-          // ✅ 5. REMOVED 'user_id' (Backend gets it from token)
           'oldPassword': _oldPass.text,
           'newPassword': _newPass.text,
         }),
       );
 
       if (response.statusCode == 200) {
+        // Clear token
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('token');
+
+        // Pop the dialog
         dialogNavigator.pop();
+
+        // Show success message
         messenger.showSnackBar(
-          const SnackBar(content: Text("Password updated successfully")),
+          const SnackBar(
+            content: Text("Password updated. Please log in again."),
+          ),
         );
         _oldPass.clear();
         _newPass.clear();
         _confirmPass.clear();
+
+        // Navigate to LogoutPage and remove all previous routes
+        mainNavigator.pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => const LogoutPage()),
+          (Route<dynamic> route) => false,
+        );
       } else {
         final error = json.decode(response.body)['error'];
         messenger.showSnackBar(
@@ -201,7 +217,8 @@ class _AccountState extends State<Account> {
                   const SnackBar(content: Text("Fields cannot be empty")),
                 );
               } else {
-                _handleChangePassword(dialogContext);
+                // Pass both contexts
+                _handleChangePassword(context, dialogContext);
               }
             },
           ),
@@ -216,7 +233,6 @@ class _AccountState extends State<Account> {
     final dialogNavigator = Navigator.of(dialogContext);
     final String apiUrl = "$_baseUrl/lecturers";
 
-    // ✅ 6. GET AUTH HEADERS
     final headers = await _getAuthHeaders();
     if (headers.isEmpty) {
       messenger.showSnackBar(
@@ -228,7 +244,7 @@ class _AccountState extends State<Account> {
     try {
       final response = await http.post(
         Uri.parse(apiUrl),
-        headers: headers, // ✅ 7. PASS HEADERS
+        headers: headers,
         body: json.encode({
           'username': _lecturerUser.text,
           'email': _lecturerEmail.text,
@@ -337,14 +353,11 @@ class _AccountState extends State<Account> {
         backgroundColor: const Color(0xFF95C6C9),
         automaticallyImplyLeading: false,
         actions: [
-          // ✅ 8. UPDATED LOGIC (but was already correct)
-          // This logic is fine. Lecturers shouldn't change their own pass
-          // in this app's flow, only students and staff.
           if (widget.role.toLowerCase() != 'lecturer')
             IconButton(
               icon: const Icon(Icons.settings, color: Colors.white),
               onPressed: _showChangePasswordDialog,
-              tooltip: "Change Password", // Changed tooltip
+              tooltip: "Change Password",
             ),
         ],
       ),
@@ -374,8 +387,6 @@ class _AccountState extends State<Account> {
                 style: const TextStyle(fontSize: 16, color: Colors.grey),
               ),
               const SizedBox(height: 40),
-
-              // This button is ONLY for staff
               if (widget.role.toLowerCase() == "staff") ...[
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -396,12 +407,8 @@ class _AccountState extends State<Account> {
                 ),
                 const SizedBox(height: 20),
               ],
-
-              // Add spacing even if the staff button isn't built
               if (widget.role.toLowerCase() != "staff")
                 const SizedBox(height: 40),
-
-              // --- Logout Button (visible to all) ---
               ElevatedButton(
                 onPressed: () => _showLogoutDialog(context),
                 style: ElevatedButton.styleFrom(
