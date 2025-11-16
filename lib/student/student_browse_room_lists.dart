@@ -1,9 +1,9 @@
 // lib/student/student_browse_room_lists.dart
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http; 
-import 'dart:io'; 
-import 'dart:async'; // ⬅ ใช้ Timer auto refresh
+import 'package:http/http.dart' as http;
+import 'dart:io';
+import 'dart:async'; // ใช้ Timer auto refresh
 
 import 'booking_page.dart';
 import '../models/room_model.dart';
@@ -21,7 +21,7 @@ class StudentBrowseRoomLists extends StatefulWidget {
 class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  String? _statusFilter; 
+  String? _statusFilter;
 
   late final String _baseUrl;
 
@@ -29,17 +29,18 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   bool _isLoading = true;
   String? _errorMessage;
 
-  Timer? _autoRefreshTimer; // ⬅ เพิ่ม timer auto refresh
+  Timer? _autoRefreshTimer; // timer auto refresh
 
   @override
   void initState() {
     super.initState();
     _setBaseUrl();
-    _fetchRooms();
+    _fetchRooms(); // โหลดรอบแรก
 
-    // ⬅ Auto refresh ทุก 10 วินาที
+    // Auto refresh ทุก 10 วินาที (แบบไม่โชว์โหลดเต็มจอ)
     _autoRefreshTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
-      _fetchRooms();
+      if (!mounted) return;
+      _fetchRooms(showFullLoading: false);
     });
 
     _searchController.addListener(() {
@@ -52,44 +53,55 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   @override
   void dispose() {
     _searchController.dispose();
-    _autoRefreshTimer?.cancel(); // ⬅ ยกเลิก timer เมื่อออกจากหน้า
+    _autoRefreshTimer?.cancel(); // ยกเลิก timer
     super.dispose();
   }
 
   void _setBaseUrl() {
     String? hostIp = dotenv.env['HOST_IP'];
+    if (hostIp == null || hostIp.isEmpty) {
+      debugPrint("HOST_IP not found in .env, using fallback 10.0.2.2");
+      hostIp = '10.0.2.2';
+    }
     _baseUrl = 'http://$hostIp:3000/api';
   }
 
-  Future<void> _fetchRooms() async {
+  Future<void> _fetchRooms({bool showFullLoading = true}) async {
     try {
-      if (_allRooms.isEmpty) {
+      if (showFullLoading) {
         setState(() {
           _isLoading = true;
+          _errorMessage = null;
         });
       }
-
-      setState(() => _errorMessage = null);
 
       final response = await http.get(Uri.parse('$_baseUrl/rooms'));
 
       if (response.statusCode == 200) {
         final List<Room> loadedRooms = roomFromJson(response.body);
+        if (!mounted) return;
         setState(() {
           _allRooms = loadedRooms;
+          _errorMessage = null;
         });
       } else {
+        final msg =
+            'Failed to load rooms (Status Code: ${response.statusCode})';
+        if (!mounted) return;
         setState(() {
-          _errorMessage =
-              'Failed to load rooms (Status Code: ${response.statusCode})';
+          _errorMessage = msg;
         });
       }
     } on SocketException {
+      if (!showFullLoading) return; // ถ้าเป็น auto refresh เบื้องหลังไม่ต้องฟ้อง
+      if (!mounted) return;
       setState(() {
         _errorMessage =
             'Network error. Please check your connection and the IP address.';
       });
     } catch (e) {
+      if (!showFullLoading) return;
+      if (!mounted) return;
       if (e is FormatException) {
         setState(() {
           _errorMessage =
@@ -101,12 +113,14 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
         });
       }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (!mounted) return;
+      if (showFullLoading) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
-
   List<Room> _getFilteredRooms() {
     return _allRooms.where((room) {
       final matchesSearch = _searchQuery.isEmpty ||
@@ -146,10 +160,18 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
               ),
             ),
             _buildFilterOption('All', Icons.clear_all, null, null),
-            _buildFilterOption('Available', Icons.check_circle, Colors.green,
-                'Available'),
             _buildFilterOption(
-                'Disable', Icons.cancel, Colors.red, 'Disable'),
+              'Available',
+              Icons.check_circle,
+              Colors.green,
+              'Available',
+            ),
+            _buildFilterOption(
+              'Disable',
+              Icons.cancel,
+              Colors.red,
+              'Disable',
+            ),
             const SizedBox(height: 20),
           ],
         ),
@@ -158,7 +180,11 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
   }
 
   Widget _buildFilterOption(
-      String title, IconData icon, Color? color, String? value) {
+    String title,
+    IconData icon,
+    Color? color,
+    String? value,
+  ) {
     final isSelected = _statusFilter == value;
     const primaryColor = Color(0xFF587A7A);
 
@@ -171,8 +197,9 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
           color: isSelected ? primaryColor : Colors.black87,
         ),
       ),
-      trailing:
-          isSelected ? Icon(Icons.check, color: primaryColor, size: 20) : null,
+      trailing: isSelected
+          ? const Icon(Icons.check, color: primaryColor, size: 20)
+          : null,
       onTap: () {
         setState(() {
           _statusFilter = value;
@@ -206,7 +233,7 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
-                  onPressed: _fetchRooms,
+                  onPressed: () => _fetchRooms(),
                   child: const Text('Try Again'),
                 ),
               ],
@@ -247,14 +274,17 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
           margin: const EdgeInsets.symmetric(vertical: 6),
           elevation: 3,
           color: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: ListTile(
             isThreeLine: hasDescription,
             title: Text(
               room.roomName,
-              style:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,7 +338,6 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
       },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -332,8 +361,10 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
                     controller: _searchController,
                     decoration: InputDecoration(
                       hintText: 'Search room',
-                      prefixIcon: const Icon(Icons.search,
-                          color: Color(0xFF587A7A)),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        color: Color(0xFF587A7A),
+                      ),
                       filled: true,
                       fillColor: const Color(0xFFE0F2F1),
                       border: OutlineInputBorder(
@@ -351,8 +382,10 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
                     border: Border.all(color: Colors.teal.shade200),
                   ),
                   child: IconButton(
-                    icon: const Icon(Icons.filter_list,
-                        color: Color(0xFF587A7A)),
+                    icon: const Icon(
+                      Icons.filter_list,
+                      color: Color(0xFF587A7A),
+                    ),
                     onPressed: _showStatusFilter,
                   ),
                 ),
@@ -389,7 +422,7 @@ class _StudentBrowseRoomListsState extends State<StudentBrowseRoomLists> {
               child: (_isLoading && _allRooms.isEmpty)
                   ? const Center(child: CircularProgressIndicator())
                   : RefreshIndicator(
-                      onRefresh: _fetchRooms,
+                      onRefresh: () => _fetchRooms(),
                       child: _buildBody(),
                     ),
             ),
