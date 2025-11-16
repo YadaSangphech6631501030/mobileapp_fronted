@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-// ✅ 1. IMPORT SharedPreferences
 import 'package:shared_preferences/shared_preferences.dart';
 
 // --- Data Model ---
@@ -57,7 +56,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     _setBaseUrl();
     _fetchRooms();
 
-    // Auto-refresh every 8 seconds (1s is too fast and causes flashing)
+    // Auto-refresh every 8 seconds
     _autoRefreshTimer = Timer.periodic(const Duration(seconds: 8), (timer) {
       if (!mounted || _isLoading) return;
       _fetchRooms(isBackgroundRefresh: true); // Background refresh
@@ -75,7 +74,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     _baseUrl = 'http://$hostIp:3000/api';
   }
 
-  // ✅ 2. ADD HELPER FUNCTION to get auth headers
   Future<Map<String, String>> _getAuthHeaders() async {
     final prefs = await SharedPreferences.getInstance();
     final String? token = prefs.getString('token');
@@ -94,7 +92,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   // --- API METHODS ---
 
   Future<void> _fetchRooms({bool isBackgroundRefresh = false}) async {
-    // Only show full-page loading on initial load
     if (!isBackgroundRefresh) {
       setState(() {
         _isLoading = true;
@@ -103,7 +100,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     }
 
     try {
-      // This is a PUBLIC route, so no headers are needed.
       final response = await http
           .get(Uri.parse('$_baseUrl/rooms'))
           .timeout(const Duration(seconds: 10));
@@ -119,7 +115,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
         throw HttpException('Server returned status ${response.statusCode}');
       }
     } on SocketException {
-      if (isBackgroundRefresh) return; // Don't show error for background fail
+      if (isBackgroundRefresh) return;
       setState(() {
         _isLoading = false;
         _error =
@@ -147,7 +143,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   }
 
   Future<void> _addRoom(String name, String? description, String status) async {
-    // ✅ 3. GET AUTH HEADERS
     final headers = await _getAuthHeaders();
     if (headers.isEmpty) {
       _showErrorSnackbar("Error 401: You are not logged in.");
@@ -158,15 +153,13 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
       final response = await http
           .post(
             Uri.parse('$_baseUrl/rooms'),
-            headers: headers, // ✅ 4. PASS HEADERS
+            headers: headers,
             body: json.encode({
               'room_name': name,
               'room_description': description?.isNotEmpty ?? false
                   ? description
                   : null,
               'status': status,
-              // ✅ 5. REMOVED 'created_by'
-              // The backend gets this from the token now.
             }),
           )
           .timeout(const Duration(seconds: 10));
@@ -195,7 +188,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
     String? description,
     String status,
   ) async {
-    // ✅ 6. GET AUTH HEADERS
     final headers = await _getAuthHeaders();
     if (headers.isEmpty) {
       _showErrorSnackbar("Error 401: You are not logged in.");
@@ -206,7 +198,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
       final response = await http
           .put(
             Uri.parse('$_baseUrl/rooms/$roomId'),
-            headers: headers, // ✅ 7. PASS HEADERS
+            headers: headers,
             body: json.encode({
               'room_name': name,
               'room_description': description?.isNotEmpty ?? false
@@ -236,7 +228,6 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
   }
 
   Future<void> _deleteRoom(int roomId, String roomName) async {
-    // ✅ 8. GET AUTH HEADERS
     final headers = await _getAuthHeaders();
     if (headers.isEmpty) {
       _showErrorSnackbar("Error 401: You are not logged in.");
@@ -245,10 +236,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
 
     try {
       final response = await http
-          .delete(
-            Uri.parse('$_baseUrl/rooms/$roomId'),
-            headers: headers, // ✅ 9. PASS HEADERS
-          )
+          .delete(Uri.parse('$_baseUrl/rooms/$roomId'), headers: headers)
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -516,7 +504,7 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                     children: [
                       TextFormField(
                         controller: nameController,
-                        decoration: _dialogTextFieldDecoration("Room Name"),
+                        decoration: _dialogTextFieldDecoration("Room Name *"),
                         validator: (value) => value == null || value.isEmpty
                             ? 'Please enter a room name'
                             : null,
@@ -537,9 +525,17 @@ class _StaffRoomManagementState extends State<StaffRoomManagement> {
                       TextFormField(
                         controller: descController,
                         decoration: _dialogTextFieldDecoration(
-                          "Room Description (Optional)",
+                          isEditing
+                              ? "Room Description (Optional)"
+                              : "Room Description *",
                         ),
                         maxLines: 2,
+                        validator: (value) {
+                          if (!isEditing && (value == null || value.isEmpty)) {
+                            return 'Please enter a description';
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),
