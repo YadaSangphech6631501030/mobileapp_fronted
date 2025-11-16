@@ -1,12 +1,11 @@
-import 'dart:async'; // ✅ NEW: for Timer
+import 'dart:async'; // for Timer
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http; // For API calls
 import 'dart:convert'; // For jsonDecode
 import 'dart:io'; // For SocketException
-
-import '../models/booking_model.dart'; // Import the new booking model
+import '../models/booking_model.dart'; // Import booking model
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-// ✅ 1. IMPORT SharedPreferences
+// SharedPreferences for token
 import 'package:shared_preferences/shared_preferences.dart';
 
 class RequestStatus extends StatefulWidget {
@@ -26,46 +25,52 @@ class _RequestStatusState extends State<RequestStatus> {
   bool _isLoading = true;
   String? _errorMessage;
 
+  // 🔁 Auto refresh timer
   Timer? _pollingTimer;
-
   @override
   void initState() {
     super.initState();
     _setBaseUrl();
-    _fetchBookings();
-    _startAutoRefresh();
+    _fetchBookings();      // โหลดรอบแรก
+    _startAutoRefresh();   // เริ่มรีเฟรชทุก 10 วินาที
   }
 
   @override
   void dispose() {
-    _pollingTimer?.cancel();
+    _pollingTimer?.cancel();  // ยกเลิก Timer
     super.dispose();
   }
 
+  // 🔁 รีเฟรชทุก 10 วินาที
   void _startAutoRefresh() {
     _pollingTimer?.cancel();
-    // 10 seconds is a reasonable refresh interval. 1s is too fast.
+
     _pollingTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
       if (!mounted) return;
+
       if (!_isLoading) {
-        // Pass false to prevent full-screen loader on auto-refresh
-        _fetchBookings(showFullLoading: false);
+        _fetchBookings(showFullLoading: false); // false = ไม่โชว์วงกลมตรงกลาง
       }
     });
   }
-
   void _setBaseUrl() {
     String? hostIp = dotenv.env['HOST_IP'];
-    _baseUrl = 'http://$hostIp:3000/api';
+
+    if (hostIp == null || hostIp.isEmpty) {
+      debugPrint("HOST_IP not found, using fallback 10.0.2.2");
+      _baseUrl = 'http://10.0.2.2:3000/api';
+    } else {
+      _baseUrl = 'http://$hostIp:3000/api';
+    }
   }
 
-  // ✅ 2. ADD HELPER FUNCTION to get auth headers
+  // ⭐ ดึง token เพื่อใช้ในการยิง API แบบ JWT
   Future<Map<String, String>> _getAuthHeaders() async {
     final prefs = await SharedPreferences.getInstance();
     final String? token = prefs.getString('token');
 
     if (token == null) {
-      debugPrint("Auth Token not found!");
+      debugPrint("Token not found!");
       return {};
     }
 
@@ -74,9 +79,7 @@ class _RequestStatusState extends State<RequestStatus> {
       'Authorization': 'Bearer $token',
     };
   }
-
   Future<void> _fetchBookings({bool showFullLoading = true}) async {
-    // Only show full-screen loader on initial load or pull-to-refresh
     if (showFullLoading) {
       setState(() {
         _isLoading = true;
@@ -85,16 +88,10 @@ class _RequestStatusState extends State<RequestStatus> {
     }
 
     try {
-      // ✅ 3. CLEAN UP URL
-      // The backend route is /bookings/user/:userId
-      // The `role` query param is no longer needed.
-      // The :userId param is also ignored by the backend but is required by the router.
-      final uri = Uri.parse(
-        '$_baseUrl/bookings/user/${widget.userId}',
-      );
+      final uri = Uri.parse('$_baseUrl/bookings/user/${widget.userId}');
 
-      // ✅ 4. GET AUTH HEADERS
       final headers = await _getAuthHeaders();
+
       if (headers.isEmpty && mounted) {
         setState(() {
           _errorMessage = "Error 401: You are not logged in.";
@@ -103,51 +100,49 @@ class _RequestStatusState extends State<RequestStatus> {
         return;
       }
 
-      // ✅ 5. PASS HEADERS to the request
       final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
-        if (!mounted) return;
         final List<Booking> loadedBookings = bookingFromJson(response.body);
+
+        if (!mounted) return;
+
         setState(() {
           _allBookings = loadedBookings;
           _isLoading = false;
-          _errorMessage = null; // Clear error on success
+          _errorMessage = null;
         });
       } else {
-        String errorMsg =
-            'Failed to load bookings (Status Code: ${response.statusCode})';
+        String err = "Failed to load bookings (${response.statusCode})";
+
         try {
           final data = json.decode(response.body);
           if (data['error'] != null) {
-            errorMsg = 'Error ${response.statusCode}: ${data['error']}';
+            err = "Error ${response.statusCode}: ${data['error']}";
           }
-        } catch (e) {
-          // Could not parse JSON, use default error
-        }
+        } catch (_) {}
 
         setState(() {
-          _errorMessage = errorMsg;
+          _errorMessage = err;
           _isLoading = false;
         });
       }
     } on SocketException {
-      if (!showFullLoading) return; // Don't show error for background fail
+      if (!showFullLoading) return;
+
       setState(() {
-        _errorMessage =
-            'Network error. Please check your connection and the IP address.';
+        _errorMessage = "Network error. Please check your IP/connection.";
         _isLoading = false;
       });
     } catch (e) {
       if (!showFullLoading) return;
+
       setState(() {
-        _errorMessage = 'An unexpected error occurred: $e';
+        _errorMessage = "Unexpected error: $e";
         _isLoading = false;
       });
     }
   }
-
-  // Helper method to build the main body content
   Widget _buildBody() {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -162,87 +157,79 @@ class _RequestStatusState extends State<RequestStatus> {
             children: [
               Text(
                 _errorMessage!,
-                style: const TextStyle(color: Colors.red, fontSize: 16),
                 textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, color: Colors.red),
               ),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => _fetchBookings(),
-                child: const Text('Try Again'),
-              ),
+                child: const Text("Try Again"),
+              )
             ],
           ),
         ),
       );
     }
 
-    // Filter the fetched bookings to ONLY show "Pending"
     final pendingRequests = _allBookings
-        .where((booking) => booking.status.toLowerCase() == 'pending')
+        .where((b) => b.status.toLowerCase() == 'pending')
         .toList();
 
     if (pendingRequests.isEmpty) {
       return RefreshIndicator(
-        onRefresh: () => _fetchBookings(), // Allow pull-to-refresh
+        onRefresh: () => _fetchBookings(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Container(
+            SizedBox(
               height: MediaQuery.of(context).size.height * 0.7,
-              alignment: Alignment.center,
-              child: const Text(
-                'No pending requests.',
-                style: TextStyle(fontSize: 16, color: Colors.grey),
+              child: const Center(
+                child: Text(
+                  "No pending requests.",
+                  style: TextStyle(fontSize: 16, color: Colors.grey),
+                ),
               ),
-            ),
+            )
           ],
         ),
       );
     }
 
-    // --- Show the list ---
     return RefreshIndicator(
-      onRefresh: () => _fetchBookings(), // Allow pull-to-refresh
+      onRefresh: () => _fetchBookings(),
       child: ListView.builder(
         padding: const EdgeInsets.all(10),
         itemCount: pendingRequests.length,
         itemBuilder: (context, index) {
-          final request = pendingRequests[index];
+          final r = pendingRequests[index];
+
           return Card(
             margin: const EdgeInsets.symmetric(vertical: 6),
             elevation: 3,
-            color: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
             child: ListTile(
               title: Text(
-                request.roomName, // Use model property
+                r.roomName,
                 style: const TextStyle(
-                  fontWeight: FontWeight.bold,
                   fontSize: 16,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Use model properties
-                  Text(
-                    'Date: ${request.bookingDate}',
-                    style: const TextStyle(fontSize: 14, color: Colors.black54),
-                  ),
-                  Text(
-                    'Time: ${request.timePeriod}',
-                    style: const TextStyle(fontSize: 14, color: Colors.black54),
-                  ),
-                  Text(
-                    'Status: ${request.status}',
-                    style: const TextStyle(
-                      color: Color(0xFF44D0FF), // Pending is blue
+                  Text("Date: ${r.bookingDate}"),
+                  Text("Time: ${r.timePeriod}"),
+                  const SizedBox(height: 4),
+                  const Text(
+                    "Status: PENDING",
+                    style: TextStyle(
+                      color: Color(0xFF44D0FF),
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
                     ),
-                  ),
+                  )
                 ],
               ),
             ),
@@ -251,22 +238,19 @@ class _RequestStatusState extends State<RequestStatus> {
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5), // Standard BG
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         title: const Text(
-          'Request Status',
+          "Request Status",
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF95C6C9), // Standard AppBar
-        iconTheme: const IconThemeData(
-          color: Colors.white,
-        ), // Makes back arrow white
+        backgroundColor: const Color(0xFF95C6C9),
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
-      body: _buildBody(), // Use the helper method
+      body: _buildBody(),
     );
   }
 }

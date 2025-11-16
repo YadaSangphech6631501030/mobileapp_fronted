@@ -40,10 +40,13 @@ class _StudentHistoryState extends State<StudentHistory> {
 
     _setBaseUrlAndFetch();
 
-    // auto refresh ทุก 10 วินาที
+    // auto refresh ทุก 10 วินาที แบบไม่ดึง loading ใหญ่
     _autoRefreshTimer = Timer.periodic(
       const Duration(seconds: 10),
-      (_) => _fetchHistory(),
+      (_) {
+        if (!mounted) return;
+        _fetchHistory(showFullLoading: false);
+      },
     );
   }
 
@@ -55,23 +58,24 @@ class _StudentHistoryState extends State<StudentHistory> {
   }
 
   /// Sets the base URL from .env and then fetches history
-  void _setBaseUrlAndFetch() async {
+  void _setBaseUrlAndFetch() {
     String? hostIp = dotenv.env['HOST_IP'];
-    if (hostIp == null) {
+    if (hostIp == null || hostIp.isEmpty) {
       debugPrint("HOST_IP not found in .env file. Using fallback 10.0.2.2");
       _baseUrl = 'http://10.0.2.2:3000/api';
     } else {
       _baseUrl = 'http://$hostIp:3000/api';
     }
-    _fetchHistory();
+    _fetchHistory(); // โหลดรอบแรกแบบ showFullLoading = true
   }
-
   /// Fetches the list of student history (ใช้ JWT token)
-  Future<void> _fetchHistory() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  Future<void> _fetchHistory({bool showFullLoading = true}) async {
+    if (showFullLoading) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       // ดึง JWT token ที่เก็บตอนล็อกอิน
@@ -79,8 +83,10 @@ class _StudentHistoryState extends State<StudentHistory> {
       final token = prefs.getString('token');
 
       if (token == null || token.isEmpty) {
+        if (!mounted) return;
         setState(() {
           _errorMessage = 'No token found. Please login again.';
+          if (showFullLoading) _isLoading = false;
         });
         return;
       }
@@ -99,6 +105,7 @@ class _StudentHistoryState extends State<StudentHistory> {
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
 
+        if (!mounted) return;
         setState(() {
           _allHistory = data.map((item) {
             final String dateString = item['booking_date'];
@@ -118,22 +125,28 @@ class _StudentHistoryState extends State<StudentHistory> {
               'approver': item['approver_name'] ?? 'N/A',
             };
           }).toList();
+          _errorMessage = null;
         });
       } else {
+        if (!mounted) return;
+        final body = json.decode(response.body);
         setState(() {
-          final body = json.decode(response.body);
           _errorMessage =
               'Error ${response.statusCode}: ${body['error'] ?? 'Unknown error'}';
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'Failed to connect to server: $e';
       });
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (!mounted) return;
+      if (showFullLoading) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -169,7 +182,6 @@ class _StudentHistoryState extends State<StudentHistory> {
       return yyyyMMdd;
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final filtered = _allHistory.where((item) {

@@ -66,7 +66,6 @@ class _BookingPageState extends State<BookingPage> {
   String? _slotFetchError;
   Map<String, int> timeSlots = {}; // '08:00 - 10:00': slot_id
   Map<int, String> timeSlotStatus = {}; // slot_id: status
-
   @override
   void initState() {
     super.initState();
@@ -190,7 +189,6 @@ class _BookingPageState extends State<BookingPage> {
         return Colors.black;
     }
   }
-
   /// ✅ ใช้ JWT token ในการจอง (ไม่ใช้ user_id จาก body แล้ว)
   Future<void> _createBooking(int slotId, String? reason) async {
     setState(() => _isBooking = true);
@@ -294,7 +292,10 @@ class _BookingPageState extends State<BookingPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
         title: const Text(
           'Confirm Booking',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
         ),
         content: Text(
           'DETAILS\n'
@@ -341,7 +342,6 @@ class _BookingPageState extends State<BookingPage> {
       ),
     );
   }
-
   // ================= BODY =================
   Widget _buildBody() {
     // 1. Loading
