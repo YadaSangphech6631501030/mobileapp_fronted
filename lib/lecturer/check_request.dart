@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'dart:async'; // สำหรับ Timer
 import 'dart:convert';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // <-- 1. IMPORT
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class CheckRequest extends StatefulWidget {
   final int userId;
@@ -16,11 +18,10 @@ class CheckRequest extends StatefulWidget {
 
 class _CheckRequestState extends State<CheckRequest> {
   List<Map<String, dynamic>> _requests = [];
-  // bool _isLoading = true; // <-- 1. REMOVED _isLoading
-  // String? _errorMessage; // <-- 2. REMOVED _errorMessage
   late String _baseUrl;
 
-  late Future<void> _initRequestsFuture; // <-- 3. ADDED Future variable
+  late Future<void> _initRequestsFuture; // ใช้กับ FutureBuilder
+  Timer? _autoRefreshTimer; // ใช้ auto refresh
 
   @override
   void initState() {
@@ -29,43 +30,60 @@ class _CheckRequestState extends State<CheckRequest> {
     debugPrint(
       'CheckRequest.initState() HOST_IP=${hostIp ?? "null"} | userId=${widget.userId} | role=${widget.role}',
     );
-    _initRequestsFuture = _setBaseUrlAndFetch(); // <-- 4. ASSIGN Future
+
+    // โหลดรอบแรก (FutureBuilder จะใช้ future นี้)
+    _initRequestsFuture = _setBaseUrlAndFetch();
+
+    // Auto refresh ทุก 10 วิ แบบเบื้องหลัง
+    _autoRefreshTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (timer) async {
+        if (!mounted) return;
+        try {
+          await _fetchRequests();
+        } catch (e) {
+          debugPrint('Auto refresh failed: $e');
+        }
+      },
+    );
   }
 
-  /// Sets the base URL from .env and then fetches requests
+  @override
+  void dispose() {
+    _autoRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  /// เซ็ต base URL จาก .env แล้วค่อย fetch
   Future<void> _setBaseUrlAndFetch() async {
-    // <-- 5. Made async
     String? hostIp = dotenv.env['HOST_IP'];
-    if (hostIp == null) {
-      print("HOST_IP not found in .env file. Using fallback 10.0.2.2");
+    if (hostIp == null || hostIp.isEmpty) {
+      debugPrint("HOST_IP not found in .env file. Using fallback 10.0.2.2");
       _baseUrl = 'http://10.0.2.2:3000/api';
     } else {
       _baseUrl = 'http://$hostIp:3000/api';
     }
-    await _fetchRequests(); // <-- 6. Await the fetch
+    await _fetchRequests();
   }
 
-  // <-- 2. HELPER FUNCTION TO GET AUTH HEADERS -->
+  /// ดึง header ที่มี JWT token
   Future<Map<String, String>> _getAuthHeaders() async {
     final prefs = await SharedPreferences.getInstance();
     final String? token = prefs.getString('token');
 
     if (token == null) {
       debugPrint("Token not found!");
-      // This will cause a 401 error, which is handled in _fetchRequests
+      // ให้ backend ตอบ 401 แล้วไปจัดการใน FutureBuilder
       return {'Content-Type': 'application/json; charset=UTF-8'};
     }
 
     return {
       'Content-Type': 'application/json; charset=UTF-8',
-      'Authorization': 'Bearer $token', // <-- Add the token
+      'Authorization': 'Bearer $token',
     };
   }
-
-  /// Fetches the list of requests from the backend
+  /// ดึงรายการ request จาก backend
   Future<void> _fetchRequests() async {
-    // <-- 7. REMOVED setState for isLoading
-
     try {
       final uri = Uri.parse("$_baseUrl/bookings/user/${widget.userId}");
 
@@ -74,7 +92,7 @@ class _CheckRequestState extends State<CheckRequest> {
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
-        // This setState is fine, it just updates the data
+
         if (mounted) {
           setState(() {
             _requests = data
@@ -84,26 +102,22 @@ class _CheckRequestState extends State<CheckRequest> {
           });
         }
       } else if (response.statusCode == 401) {
-        // <-- 8. THROW error for FutureBuilder
         throw Exception('Session expired. Please log in again.');
       } else {
-        // <-- 8. THROW error for FutureBuilder
         throw Exception(
           'Error ${response.statusCode}: ${json.decode(response.body)['error']}',
         );
       }
     } catch (e) {
-      // <-- 8. RETHROW error for FutureBuilder
       debugPrint("Error in _fetchRequests: $e");
-      // Rethrow to be caught by FutureBuilder
+      // rethrow ให้ FutureBuilder / pull-to-refresh จัดการ
       throw Exception(
         'Failed to load requests. ${e.toString().replaceFirst("Exception: ", "")}',
       );
     }
-    // <-- 9. REMOVED finally block
   }
 
-  /// Generic function to handle both approve and reject actions
+  /// ใช้ทั้ง approve / reject
   Future<void> _handleRequest(
     int historyId,
     String action, {
@@ -113,7 +127,7 @@ class _CheckRequestState extends State<CheckRequest> {
 
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('Processing request...')));
+    ).showSnackBar(const SnackBar(content: Text('Processing request...')));
 
     try {
       final headers = await _getAuthHeaders();
@@ -132,7 +146,7 @@ class _CheckRequestState extends State<CheckRequest> {
           SnackBar(content: Text('Request $action successfully.')),
         );
 
-        // Refresh the list AFTER processing
+        // รีเฟรช list หลังจาก approve/reject เสร็จ
         try {
           await _fetchRequests();
         } catch (e) {
@@ -158,7 +172,7 @@ class _CheckRequestState extends State<CheckRequest> {
     }
   }
 
-  /// Shows the rejection reason dialog
+  /// popup ให้กรอกเหตุผล reject
   void _rejectRequest(int historyId) {
     TextEditingController reasonController = TextEditingController();
     showDialog(
@@ -214,13 +228,11 @@ class _CheckRequestState extends State<CheckRequest> {
     );
   }
 
-  // <-- 10. ADDED pull-to-refresh function
+  /// ใช้กับ RefreshIndicator (ลากลง refresh)
   Future<void> _onRefresh() async {
-    // Re-run the future
     setState(() {
       _initRequestsFuture = _setBaseUrlAndFetch();
     });
-    // Wait for it to complete
     await _initRequestsFuture;
   }
 
@@ -245,7 +257,6 @@ class _CheckRequestState extends State<CheckRequest> {
         return Icons.hourglass_bottom;
     }
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -258,16 +269,15 @@ class _CheckRequestState extends State<CheckRequest> {
         ),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      // <-- 11. WRAP body with FutureBuilder
       body: FutureBuilder<void>(
         future: _initRequestsFuture,
         builder: (context, snapshot) {
-          // WHILE LOADING
+          // กำลังโหลดรอบแรก
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          // IF ERROR
+          // ถ้ารอบแรก error
           if (snapshot.hasError) {
             return Center(
               child: Padding(
@@ -276,7 +286,7 @@ class _CheckRequestState extends State<CheckRequest> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      snapshot.error.toString(), // Display the error
+                      snapshot.error.toString(),
                       style: const TextStyle(color: Colors.red, fontSize: 16),
                       textAlign: TextAlign.center,
                     ),
@@ -291,15 +301,13 @@ class _CheckRequestState extends State<CheckRequest> {
             );
           }
 
-          // IF SUCCESS, but NO DATA
+          // ถ้าไม่มี request pending
           if (_requests.isEmpty) {
-            // Allow pull-to-refresh even on an empty list
             return RefreshIndicator(
               onRefresh: _onRefresh,
               child: ListView(
-                // Use ListView for RefreshIndicator
                 children: const [
-                  SizedBox(height: 150), // Add padding
+                  SizedBox(height: 150),
                   Center(
                     child: Text(
                       'No pending requests found.',
@@ -311,8 +319,7 @@ class _CheckRequestState extends State<CheckRequest> {
             );
           }
 
-          // IF SUCCESS and HAS DATA
-          // Add pull-to-refresh here
+          // มีข้อมูล
           return RefreshIndicator(
             onRefresh: _onRefresh,
             child: ListView.builder(
@@ -324,9 +331,8 @@ class _CheckRequestState extends State<CheckRequest> {
                 final int historyId = request['history_id'];
 
                 final String dateString = request['booking_date'];
-                final String formattedDate = DateTime.parse(
-                  dateString,
-                ).toIso8601String().split('T')[0];
+                final String formattedDate =
+                    DateTime.parse(dateString).toIso8601String().split('T')[0];
 
                 return Card(
                   margin: const EdgeInsets.symmetric(vertical: 6),

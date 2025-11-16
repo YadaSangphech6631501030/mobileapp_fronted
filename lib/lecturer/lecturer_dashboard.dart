@@ -94,7 +94,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
 
   void _startPolling() {
     _pollingTimer?.cancel();
-    _pollingTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
+    _pollingTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
       if (!_isLoading) {
         _fetchRooms(showLoadingSpinner: false);
       }
@@ -175,7 +175,6 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       });
     }
   }
-
   // ---------------- SEARCH & FILTER ----------------
   List<Room> _getFilteredRooms() {
     return _rooms.where((room) {
@@ -224,12 +223,12 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
                 ),
               ),
               _buildFilterOption('All', Icons.clear_all, null, null),
-              _buildFilterOption('Free', Icons.check_circle, Colors.green,
-                  'Free'), // Free/Available
+              _buildFilterOption(
+                  'Free', Icons.check_circle, Colors.green, 'Free'),
               _buildFilterOption('Reserved', Icons.event_busy, Colors.orange,
                   'Reserved'),
-              _buildFilterOption(
-                  'Pending', Icons.pending_actions, Colors.blue, 'Pending'),
+              _buildFilterOption('Pending', Icons.pending_actions, Colors.blue,
+                  'Pending'),
               _buildFilterOption(
                   'Disabled', Icons.block, Colors.red, 'Disable'),
               const SizedBox(height: 20),
@@ -259,7 +258,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
         ),
       ),
       trailing: isSelected
-          ? Icon(Icons.check, color: primaryColor, size: 20)
+          ? const Icon(Icons.check, color: primaryColor, size: 20)
           : null,
       onTap: () {
         setState(() {
@@ -326,7 +325,6 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
         return Colors.grey.shade600;
     }
   }
-
   // ---------------- UI ----------------
   @override
   Widget build(BuildContext context) {
@@ -351,7 +349,7 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       ),
       backgroundColor: const Color(0xFFF5F5F5),
       body: RefreshIndicator(
-        onRefresh: _fetchRooms,
+        onRefresh: () => _fetchRooms(), // ⬅️ ต้องห่อเป็น lambda
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           child: Padding(
@@ -396,9 +394,9 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       );
     }
 
-    String emptyRoomMessage = "";
+    String emptyRoomMessage = '';
     if (filteredRooms.isEmpty) {
-      emptyRoomMessage = "No rooms found";
+      emptyRoomMessage = 'No rooms found';
     }
 
     final counts = _calculateStatusCounts(_rooms);
