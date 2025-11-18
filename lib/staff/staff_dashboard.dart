@@ -1,5 +1,5 @@
 // ------------------------------------------------------------
-//  StaffDashboard.dart (FULL VERSION)
+//  StaffDashboard.dart (FULL VERSION - FIXED)
 // ------------------------------------------------------------
 
 import 'dart:async';
@@ -25,10 +25,15 @@ class TimeSlot {
   });
 
   factory TimeSlot.fromJson(Map<String, dynamic> json) {
+    // --- FIXED ---
+    // ใช้ Logic จาก LecturerDashboard เพื่อรองรับ key ทั้ง 'status' และ 'time_slot_status'
+    final rawStatus =
+        (json['status'] ?? json['time_slot_status'] ?? 'Free') as String;
+
     return TimeSlot(
       slotId: json['slot_id'] as int,
       timePeriod: json['time_period'] as String,
-      status: json['status'] as String,
+      status: rawStatus, // ใช้ค่าที่ผ่านการตรวจสอบแล้ว
     );
   }
 }
@@ -51,8 +56,9 @@ class Room {
 
   factory Room.fromJson(Map<String, dynamic> json) {
     var slotsFromJson = json['timeSlots'] as List;
-    List<TimeSlot> slotList =
-        slotsFromJson.map((slotJson) => TimeSlot.fromJson(slotJson)).toList();
+    List<TimeSlot> slotList = slotsFromJson
+        .map((slotJson) => TimeSlot.fromJson(slotJson))
+        .toList();
 
     return Room(
       roomId: json['room_id'] as int,
@@ -157,8 +163,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
           });
         }
       } else {
-        throw Exception(
-            "Failed to load rooms (Status ${response.statusCode})");
+        throw Exception("Failed to load rooms (Status ${response.statusCode})");
       }
     } catch (e) {
       if (mounted) {
@@ -177,10 +182,12 @@ class _StaffDashboardState extends State<StaffDashboard> {
   // ------------------------------------------------------------
   List<Room> _getFilteredRooms() {
     return _rooms.where((room) {
-      final matchSearch = _searchQuery.isEmpty ||
+      final matchSearch =
+          _searchQuery.isEmpty ||
           room.roomName.toLowerCase().contains(_searchQuery.toLowerCase());
 
-      final matchStatus = _statusFilter == null ||
+      final matchStatus =
+          _statusFilter == null ||
           room.timeSlots.any((slot) {
             if (_statusFilter == 'Free') {
               return slot.status == 'Free' || slot.status == 'Available';
@@ -197,8 +204,9 @@ class _StaffDashboardState extends State<StaffDashboard> {
   // ------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
-    final textTheme =
-        Theme.of(context).textTheme.apply(fontFamily: _fontFamily);
+    final textTheme = Theme.of(
+      context,
+    ).textTheme.apply(fontFamily: _fontFamily);
 
     final filteredRooms = _getFilteredRooms();
 
@@ -207,7 +215,10 @@ class _StaffDashboardState extends State<StaffDashboard> {
         title: const Text(
           "Dashboard",
           style: TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+          ),
         ),
         backgroundColor: const Color(0xFF95C6C9),
         iconTheme: const IconThemeData(color: Colors.white),
@@ -235,34 +246,45 @@ class _StaffDashboardState extends State<StaffDashboard> {
     }
 
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Text("Error: $_error",
-              textAlign: TextAlign.center,
-              style: textTheme.bodyMedium!.copyWith(color: Colors.red)),
-        ),
+      // --- FIXED --- (เพื่อให้เลื่อนจอได้ตอน error เหมือน Lecturer)
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Text(
+                    'Error fetching data:\n$_error',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium!.copyWith(color: Colors.red),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       );
     }
 
-    final emptyMessage =
-        filteredRooms.isEmpty ? "No rooms found" : "";
+    final emptyMessage = filteredRooms.isEmpty ? "No rooms found" : "";
 
     final counts = _calculateStatusCounts(_rooms);
 
-    return _buildDashboardBody(
-      filteredRooms,
-      counts,
-      textTheme,
-      emptyMessage,
-    );
+    return _buildDashboardBody(filteredRooms, counts, textTheme, emptyMessage);
   }
 
   // ------------------------------------------------------------
   //  UI: DASHBOARD BODY
   // ------------------------------------------------------------
-  Widget _buildDashboardBody(List<Room> rooms, Map<String, int> counts,
-      TextTheme textTheme, String emptyMessage) {
+  Widget _buildDashboardBody(
+    List<Room> rooms,
+    Map<String, int> counts,
+    TextTheme textTheme,
+    String emptyMessage,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -276,21 +298,42 @@ class _StaffDashboardState extends State<StaffDashboard> {
           crossAxisSpacing: 16,
           mainAxisSpacing: 16,
           children: [
-            _buildStatusCard(Icons.groups_outlined, 'Free', counts['free']!,
-                Colors.green.shade400, textTheme),
-            _buildStatusCard(Icons.calendar_month_outlined, 'Reserved',
-                counts['reserved']!, const Color(0xFFEFAE20), textTheme),
-            _buildStatusCard(Icons.pending_actions_outlined, 'Pending',
-                counts['pending']!, const Color(0xFF44D0FF), textTheme),
-            _buildStatusCard(Icons.block, 'Disabled', counts['disable']!,
-                Colors.red.shade400, textTheme),
+            _buildStatusCard(
+              Icons.groups_outlined,
+              'Free',
+              counts['free']!,
+              Colors.green.shade400,
+              textTheme,
+            ),
+            _buildStatusCard(
+              Icons.calendar_month_outlined,
+              'Reserved',
+              counts['reserved']!,
+              const Color(0xFFEFAE20),
+              textTheme,
+            ),
+            _buildStatusCard(
+              Icons.pending_actions_outlined,
+              'Pending',
+              counts['pending']!,
+              const Color(0xFF44D0FF),
+              textTheme,
+            ),
+            _buildStatusCard(
+              Icons.block,
+              'Disabled',
+              counts['disable']!,
+              Colors.red.shade400,
+              textTheme,
+            ),
           ],
         ),
 
         const SizedBox(height: 24),
-        Text("Room",
-            style:
-                textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          "Room",
+          style: textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 12),
 
         //----------------------------------------------------------
@@ -303,13 +346,21 @@ class _StaffDashboardState extends State<StaffDashboard> {
                 controller: _searchController,
                 decoration: InputDecoration(
                   hintText: "Search room",
-                  prefixIcon: const Icon(Icons.search,
-                      color: Color(0xFF587A7A)),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: Color(0xFF587A7A),
+                  ),
                   filled: true,
                   fillColor: const Color(0xFFE0F2F1),
+                  // --- FIXED --- (เพิ่ม Padding ให้ช่อง Search สูงเท่า Lecturer)
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 0,
+                  ),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none),
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
@@ -324,7 +375,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
                 icon: const Icon(Icons.filter_list, color: Color(0xFF587A7A)),
                 onPressed: _showStatusFilter,
               ),
-            )
+            ),
           ],
         ),
 
@@ -333,17 +384,33 @@ class _StaffDashboardState extends State<StaffDashboard> {
         //----------------------------------------------------------
         if (_statusFilter != null)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Chip(
-              label: Text(_statusFilter!),
-              avatar: Icon(Icons.circle,
-                  size: 14, color: _getStatusColor(_statusFilter!)),
-              backgroundColor:
-                  _getStatusColor(_statusFilter!).withOpacity(0.15),
-              labelStyle: TextStyle(
+            padding: const EdgeInsets.only(top: 8.0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              // --- FIXED --- (เปลี่ยน Chip ให้เหมือน Lecturer)
+              child: Chip(
+                label: Text(_statusFilter!),
+                avatar: Icon(
+                  _statusFilter == 'Free'
+                      ? Icons.check_circle
+                      : _statusFilter == 'Pending'
+                      ? Icons.pending_actions
+                      : _statusFilter == 'Reserved'
+                      ? Icons.event_busy
+                      : Icons.block,
+                  size: 16,
+                  color: _getStatusColor(_statusFilter!),
+                ),
+                backgroundColor: _getStatusColor(
+                  _statusFilter!,
+                ).withOpacity(0.15),
+                labelStyle: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: _getStatusColor(_statusFilter!)),
-              onDeleted: () => setState(() => _statusFilter = null),
+                  color: _getStatusColor(_statusFilter!),
+                ),
+                onDeleted: () => setState(() => _statusFilter = null),
+                deleteIconColor: _getStatusColor(_statusFilter!),
+              ),
             ),
           ),
 
@@ -354,9 +421,15 @@ class _StaffDashboardState extends State<StaffDashboard> {
           Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(emptyMessage, style: const TextStyle(color: Colors.grey)),
+              child: Text(
+                emptyMessage,
+                style: const TextStyle(color: Colors.grey),
+              ),
             ),
           ),
+
+        // --- FIXED --- (เพิ่มระยะห่าง Sizedbox)
+        const SizedBox(height: 12),
 
         //----------------------------------------------------------
         // ROOM LIST
@@ -376,20 +449,24 @@ class _StaffDashboardState extends State<StaffDashboard> {
   //  UI: ROOM CARD + TIME SLOTS
   // ------------------------------------------------------------
   Widget _buildRoomCardWithSlots(Room room, TextTheme textTheme) {
-    List<TimeSlot> displayedSlots =
-        _statusFilter == null ? room.timeSlots : room.timeSlots.where((slot) {
-      if (_statusFilter == 'Free') {
-        return slot.status == 'Free' || slot.status == 'Available';
-      }
-      return slot.status == _statusFilter;
-    }).toList();
+    List<TimeSlot> displayedSlots = _statusFilter == null
+        ? room.timeSlots
+        : room.timeSlots.where((slot) {
+            if (_statusFilter == 'Free') {
+              return slot.status == 'Free' || slot.status == 'Available';
+            }
+            return slot.status == _statusFilter;
+          }).toList();
 
     if (displayedSlots.isEmpty) return const SizedBox();
 
-    Color headerColor =
-        room.status == 'Disable' ? Colors.red.shade50 : Colors.green.shade100;
+    Color headerColor = room.status == 'Disable'
+        ? Colors.red.shade50
+        : Colors.green.shade100;
 
     return Card(
+      // --- FIXED --- (เพิ่มสีขาวให้ Card)
+      color: Colors.white,
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -397,16 +474,22 @@ class _StaffDashboardState extends State<StaffDashboard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
+            // --- FIXED --- (เพิ่มความกว้างเต็ม)
+            width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
               color: headerColor,
               borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(10), topRight: Radius.circular(10)),
+                topLeft: Radius.circular(10),
+                topRight: Radius.circular(10),
+              ),
             ),
             child: Text(
               room.roomName,
-              style: textTheme.titleSmall!
-                  .copyWith(fontWeight: FontWeight.w600, color: Colors.black87),
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
             ),
           ),
           ListView.builder(
@@ -415,7 +498,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
             itemCount: displayedSlots.length,
             itemBuilder: (context, i) =>
                 _buildTimeSlotRow(displayedSlots[i], textTheme),
-          )
+          ),
         ],
       ),
     );
@@ -425,26 +508,36 @@ class _StaffDashboardState extends State<StaffDashboard> {
   //  UI: TIME SLOT ROW
   // ------------------------------------------------------------
   Widget _buildTimeSlotRow(TimeSlot slot, TextTheme textTheme) {
+    // --- FIXED --- (ใช้ตัวแปร displayStatus เหมือน Lecturer)
+    final String displayStatus = slot.status;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(slot.timePeriod,
-              style: textTheme.bodyMedium!.copyWith(
-                  fontWeight: FontWeight.w500, color: Colors.black)),
+          Text(
+            slot.timePeriod,
+            style: textTheme.bodyMedium!.copyWith(
+              fontWeight: FontWeight.w500,
+              color: Colors.black,
+            ),
+          ),
           Row(
             children: [
-              Text("Status: ",
-                  style:
-                      textTheme.bodySmall!.copyWith(color: Colors.black54)),
-              Text(slot.status,
-                  style: textTheme.bodySmall!.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: _getStatusColor(slot.status),
-                  )),
+              Text(
+                "Status: ",
+                style: textTheme.bodySmall!.copyWith(color: Colors.black54),
+              ),
+              Text(
+                displayStatus, // <-- ใช้ตัวแปร
+                style: textTheme.bodySmall!.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: _getStatusColor(displayStatus), // <-- ใช้ตัวแปร
+                ),
+              ),
             ],
-          )
+          ),
         ],
       ),
     );
@@ -503,8 +596,13 @@ class _StaffDashboardState extends State<StaffDashboard> {
   // ------------------------------------------------------------
   //  STATUS CARD
   // ------------------------------------------------------------
-  Widget _buildStatusCard(IconData icon, String title, int count, Color color,
-      TextTheme textTheme) {
+  Widget _buildStatusCard(
+    IconData icon,
+    String title,
+    int count,
+    Color color,
+    TextTheme textTheme,
+  ) {
     return Card(
       color: color,
       elevation: 2,
@@ -516,13 +614,22 @@ class _StaffDashboardState extends State<StaffDashboard> {
           children: [
             Icon(icon, size: 40, color: Colors.white),
             const SizedBox(height: 8),
-            Text(title,
-                style: textTheme.titleSmall!
-                    .copyWith(fontWeight: FontWeight.w600, color: Colors.white)),
+            Text(
+              title,
+              textAlign: TextAlign.center, // <-- เพิ่มจาก Lecturer
+              style: textTheme.titleSmall!.copyWith(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(count.toString(),
-                style: textTheme.headlineSmall!
-                    .copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
+            Text(
+              count.toString(),
+              style: textTheme.headlineSmall!.copyWith(
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
           ],
         ),
       ),
@@ -545,24 +652,40 @@ class _StaffDashboardState extends State<StaffDashboard> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              margin: const EdgeInsets.only(top: 10),
+              margin: const EdgeInsets.only(top: 10), // <-- ใช้ 10 เหมือน Staff
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2)),
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
             const Padding(
               padding: EdgeInsets.all(20),
-              child: Text("Filter by Status",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              child: Text(
+                "Filter by Status",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
             ),
             _buildFilterOption("All", Icons.clear_all, null, null),
-            _buildFilterOption("Free", Icons.check_circle, Colors.green, "Free"),
-            _buildFilterOption("Reserved", Icons.event_busy, Colors.orange,
-                "Reserved"),
-            _buildFilterOption("Pending", Icons.pending_actions, Colors.blue,
-                "Pending"),
+            _buildFilterOption(
+              "Free",
+              Icons.check_circle,
+              Colors.green,
+              "Free",
+            ),
+            _buildFilterOption(
+              "Reserved",
+              Icons.event_busy,
+              Colors.orange,
+              "Reserved",
+            ),
+            _buildFilterOption(
+              "Pending",
+              Icons.pending_actions,
+              Colors.blue,
+              "Pending",
+            ),
             _buildFilterOption("Disabled", Icons.block, Colors.red, "Disable"),
             const SizedBox(height: 20),
           ],
@@ -572,7 +695,11 @@ class _StaffDashboardState extends State<StaffDashboard> {
   }
 
   Widget _buildFilterOption(
-      String name, IconData icon, Color? color, String? value) {
+    String name,
+    IconData icon,
+    Color? color,
+    String? value,
+  ) {
     final selected = _statusFilter == value;
     const primary = Color(0xFF587A7A);
 
@@ -585,8 +712,9 @@ class _StaffDashboardState extends State<StaffDashboard> {
           color: selected ? primary : Colors.black87,
         ),
       ),
-      trailing:
-          selected ? const Icon(Icons.check, color: primary, size: 20) : null,
+      trailing: selected
+          ? const Icon(Icons.check, color: primary, size: 20)
+          : null,
       onTap: () {
         setState(() => _statusFilter = value);
         Navigator.pop(context);
